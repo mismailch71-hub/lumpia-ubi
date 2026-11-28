@@ -115,7 +115,6 @@ class ProductController extends Controller
             'description'  => $validated['description'] ?? $product->description,
             'price_medium' => $validated['price_medium'],
             'price_large'  => $validated['price_large'],
-            'price'        => $validated['price_medium'],
             'stock'        => $validated['stock'],
             'image'        => $imagePath,
             'is_available' => $request->has('is_available') ? (bool) $request->is_available : ($product->is_available ?? true),

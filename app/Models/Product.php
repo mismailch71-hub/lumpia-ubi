@@ -12,7 +12,6 @@ class Product extends Model
         'description',
         'price_medium',
         'price_large',
-        'price',
         'stock',
         'image',
         'is_available',

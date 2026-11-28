@@ -21,7 +21,16 @@ class CustomerOrderController extends Controller
         $products = DB::table('products')->get();
         $user = Auth::user();
 
-        return view('customer.catalog', compact('products', 'user'));
+        $activePromo = null;
+        if (Schema::hasTable('promos')) {
+            $query = DB::table('promos');
+            if (Schema::hasColumn('promos', 'is_active')) {
+                $query->where('is_active', 1);
+            }
+            $activePromo = $query->orderByDesc('id')->first();
+        }
+
+        return view('customer.catalog', compact('products', 'user', 'activePromo'));
     }
 
     /**
