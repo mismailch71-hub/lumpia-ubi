@@ -1,5 +1,5 @@
 /* TEMA WARNA PURPLE & STYLING LANDING PAGE LUMPIA UBI */
-body {
+body.welcome-page {
     margin: 0;
     padding: 0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -28,18 +28,15 @@ body {
     letter-spacing: 1px;
 }
 .btn-nav-auth {
-    background-color: #f59e0b; /* Amber Gold */
-    color: #4c1d95;
-    font-weight: 800;
+    color: #ffffff;
+    font-weight: 700;
     font-size: 13px;
-    padding: 8px 16px;
-    border-radius: 12px;
+    padding: 8px 14px;
     text-decoration: none;
-    transition: all 0.2s;
+    transition: color 0.2s;
 }
 .btn-nav-auth:hover {
-    background-color: #d97706;
-    color: #ffffff;
+    color: #e9d5ff;
 }
 
 /* HERO BANNER */
@@ -81,27 +78,67 @@ body {
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
 }
 
-/* TOMBOL MULAI PESAN (DI AREA UNGU / HERO / SIDEBAR) */
-.btn-mulai-pesan {
-    display: inline-block;
-    background-color: #f59e0b; /* Amber Gold agar kontras di atas ungu */
-    color: #2e0743;
-    font-weight: 800;
-    font-size: 13px;
-    padding: 11px 18px;
-    border-radius: 12px;
-    text-decoration: none;
+/* MENU MULAI PESAN MENGIKUTI BERANDA / LOGIN / DAFTAR AKUN (TANPA BACKGROUND) */
+.welcome-page .sidebar .sidebar-menu li .btn-mulai-pesan,
+.welcome-page .sidebar .sidebar-menu li a.btn-mulai-pesan,
+.welcome-page .btn-mulai-pesan {
+    background: none;
+    background-color: transparent;
+    color: inherit;
     border: none;
-    cursor: pointer;
-    margin-top: 14px;
-    transition: background-color 0.2s, color 0.2s;
-}
-.btn-mulai-pesan:hover {
-    background-color: #d97706;
-    color: #ffffff;
+    border-radius: 0;
+    box-shadow: none;
+    padding: inherit;
+    margin: 0;
+    width: auto;
+    font-weight: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    text-decoration: none;
 }
 
-/* KATALOG PRODUK */
+.welcome-page .sidebar .sidebar-menu li .btn-mulai-pesan:hover,
+.welcome-page .sidebar .sidebar-menu li a.btn-mulai-pesan:hover,
+.welcome-page .btn-mulai-pesan:hover {
+    background: none;
+    background-color: transparent;
+    color: #e9d5ff;
+}
+
+.welcome-page .sidebar-menu-form {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.welcome-page .sidebar-link-btn {
+    background: none;
+    background-color: transparent;
+    color: inherit;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    padding: inherit;
+}
+
+/* KATALOG PRODUK: MAKSIMAL 2 GAMBAR / KARTU PER BARIS LALU LANJUT KE BAWAH */
+.welcome-page .product-grid.two-col-grid,
+.product-grid.two-col-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+@media (max-width: 640px) {
+    .welcome-page .product-grid.two-col-grid,
+    .product-grid.two-col-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+
 .katalog {
     max-width: 1200px;
     margin: 0 auto;
@@ -123,11 +160,6 @@ body {
     margin-top: 6px;
 }
 
-.product-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 24px;
-}
 .product-card {
     background: #ffffff;
     border-radius: 20px;

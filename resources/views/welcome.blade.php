@@ -9,8 +9,9 @@
     <link rel="stylesheet" href="{{ asset('css/admin-style.css') }}?v={{ time() }}">
     <link rel="stylesheet" href="{{ asset('css/courier-style.css') }}?v={{ time() }}">
     <link rel="stylesheet" href="{{ asset('css/customer-style.css') }}?v={{ time() }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v={{ time() }}">
 </head>
-<body class="admin-body">
+<body class="admin-body welcome-page">
 
     <!-- HEADER ATAS KHUSUS TAMPILAN HP -->
     <div class="mobile-top-header">
@@ -37,23 +38,18 @@
                 @if (Route::has('register'))
                     <li><a href="{{ route('register') }}">Daftar Akun</a></li>
                 @endif
+                @auth
+                    <li>
+                        <form action="{{ route('logout') }}" method="POST" class="sidebar-menu-form">
+                            @csrf
+                            <button type="submit" class="sidebar-link-btn">Logout</button>
+                        </form>
+                    </li>
+                @else
+                    <li><a href="{{ route('login') }}" class="btn-mulai-pesan">Mulai Pesan</a></li>
+                @endauth
             </ul>
         </div>
-
-        @auth
-            <form action="{{ route('logout') }}" method="POST">
-                @csrf
-                <button type="submit" class="btn-logout">Logout</button>
-            </form>
-        @else
-            <div style="padding: 10px 0;">
-                <a href="{{ route('login') }}"
-                   class="btn-submit-small btn-online btn-mulai-pesan"
-                   style="display: block; text-align: center; text-decoration: none; background-color: #f59e0b; color: #2e0743; padding: 10px 14px; border-radius: 10px; font-weight: 800;">
-                    Mulai Pesan
-                </a>
-            </div>
-        @endauth
     </aside>
 
     <!-- KONTEN UTAMA -->
@@ -89,7 +85,7 @@
             <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">Pilih varian rasa dan ukuran porsi sesuai selera kamu.</p>
         </div>
 
-        <div class="product-grid">
+        <div class="product-grid two-col-grid">
             @forelse($products as $product)
                 @php
                     $imgUrl = (!empty($product->image) && file_exists(public_path('storage/' . $product->image)))

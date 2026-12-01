@@ -8,7 +8,6 @@
 </head>
 <body class="admin-body">
 
-    <!-- SIDEBAR NAVIGASI DINAMIS -->
     <aside class="sidebar">
         <div>
             <div class="sidebar-brand admin-brand-box">
@@ -37,7 +36,6 @@
         </form>
     </aside>
 
-    <!-- KONTEN UTAMA -->
     <main class="main-content">
         <div class="header-title">
             <h2>Data Customer Terdaftar</h2>
@@ -83,7 +81,6 @@
                 </form>
             </div>
 
-            <!-- TABEL DATA CUSTOMER LENGKAP -->
             <div class="table-responsive">
                 <table class="admin-table">
                     <thead>
@@ -102,7 +99,7 @@
                         @forelse($customers as $customer)
                             @php
                                 $initial = strtoupper(substr($customer->name, 0, 1));
-                                $phoneNum = $customer->phone ?? $customer->no_hp ?? null;
+                                $phoneNum = $customer->phone ?? ($customer->no_hp ?? ($customer->whatsapp ?? null));
                             @endphp
                             <tr>
                                 <td style="text-align: center;">
@@ -165,7 +162,6 @@
                 </table>
             </div>
 
-            <!-- TAMPILAN PAGINASI DINAMIS -->
             @if(method_exists($customers, 'links') && $customers->hasPages())
                 <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
                     {{ $customers->appends(request()->query())->links() }}
@@ -174,10 +170,9 @@
         </div>
     </main>
 
-    <!-- MODAL EDIT DATA & PASSWORD CUSTOMER -->
     @foreach($customers as $customer)
         @php
-            $phoneVal = $customer->phone ?? $customer->no_hp ?? '';
+            $phoneVal = $customer->phone ?? ($customer->no_hp ?? ($customer->whatsapp ?? ''));
         @endphp
         <div id="editCustomerModal-{{ $customer->id }}" class="modal-overlay">
             <div class="modal-box" style="max-width: 460px;">

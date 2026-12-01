@@ -13,6 +13,7 @@
     @php
         $currentUser = $user ?? auth()->user();
         $userPoints = $currentUser->points ?? 0;
+        $hasActivePromo = isset($activePromo) && $activePromo && (int) ($activePromo->is_active ?? 0) === 1;
     @endphp
 
     <div class="mobile-top-header">
@@ -48,10 +49,13 @@
     <main class="main-content">
         <div class="promo-banner-box">
             <div>
-                <span class="promo-pill">Pemberitahuan Promo</span>
-                <p>
-                    Ongkir <strong>Rp 0</strong> untuk area <strong>Kampus Unram</strong>! Di luar Unram hanya <strong>Rp 1.000 / km</strong> dan dapat <strong>+1 Poin</strong> setiap beli <strong>1 produk</strong>.
-                </p>
+                @if($hasActivePromo)
+                    <span class="promo-pill">{{ $activePromo->title }}</span>
+                    <p>{{ $activePromo->description }}</p>
+                @else
+                    <span class="promo-pill">Info Lumbi Uwuu</span>
+                    <p>Pilih varian Coklat, Keju, dan Mix dalam satu keranjang sesuai selera kamu.</p>
+                @endif
             </div>
             <button type="button" class="cart-floating-btn" onclick="openCartModal()">
                 Keranjang (<span id="cartCountBadge">0</span>)

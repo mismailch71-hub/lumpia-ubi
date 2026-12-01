@@ -55,7 +55,6 @@
             </div>
         @endif
 
-        <!-- BANNER OPERASIONAL (TOMBOL TETAP KE KELOLA VARIAN & PRODUK) -->
         <div class="admin-promo-card">
             <div>
                 <h3>Ringkasan Operasional Lumbi Uwuu</h3>
@@ -155,14 +154,15 @@
                         @forelse($recentOrders as $order)
                             @php
                                 $reviewText = $order->review ?? ($order->ulasan ?? null);
+                                $waPhone = $order->whatsapp_phone ?? ($order->no_hp ?? ($order->phone ?? null));
                             @endphp
                             <tr>
                                 <td><strong>#ORD-{{ $order->id }}</strong></td>
                                 <td>
                                     <strong>{{ $order->customer_name }}</strong>
-                                    @if(!empty($order->whatsapp_phone))
+                                    @if(!empty($waPhone))
                                         <div class="admin-wa-subtext">
-                                            WA: {{ $order->whatsapp_phone }}
+                                            WA: {{ $waPhone }}
                                         </div>
                                     @endif
                                 </td>
@@ -192,8 +192,8 @@
                                         @if(!empty($order->payment_proof))
                                             <div class="admin-proof-row">
                                                 <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" title="Klik untuk perbesar bukti QRIS">
-                                                    <img src="{{ asset('storage/' . $order->payment_proof) }}" 
-                                                         alt="Bukti QRIS" 
+                                                    <img src="{{ asset('storage/' . $order->payment_proof) }}"
+                                                         alt="Bukti QRIS"
                                                          class="admin-proof-thumb">
                                                 </a>
                                                 <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" class="admin-proof-link">

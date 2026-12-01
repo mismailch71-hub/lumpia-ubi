@@ -39,6 +39,7 @@ class CustomerOrderController extends Controller
     public function index()
     {
         $userId = Auth::id();
+        $user = Auth::user();
 
         $orders = DB::table('orders')
             ->leftJoin('users as couriers', 'orders.courier_id', '=', 'couriers.id')
@@ -63,7 +64,9 @@ class CustomerOrderController extends Controller
             $order->items = $orderItems->get($order->id, collect());
         }
 
-        return view('customer.orders', compact('orders'));
+        $products = DB::table('products')->get();
+
+        return view('customer.orders', compact('orders', 'products', 'user'));
     }
 
     /**
@@ -176,7 +179,6 @@ class CustomerOrderController extends Controller
         $shippingFee = max(0, (int) $request->input('shipping_cost', 0));
         $totalPrice  = $subtotal + $shippingFee;
 
-        // Validasi anti-duplikat & simpan file bukti pembayaran QRIS
         $proofPath = null;
         $proofHash = null;
 
@@ -194,12 +196,13 @@ class CustomerOrderController extends Controller
             $proofPath = $file->store('payment_proofs', 'public');
         }
 
-        $notesCombined = '[' . implode(', ', $variantSummary) . '] ' . ($request->notes ?? '');
+        $whatsappPhone = trim((string) $request->input('whatsapp_phone'));
+        $notesCombined = '[' . implode(', ', $variantSummary) . '] (WA: ' . $whatsappPhone . ') ' . ($request->notes ?? '');
         $initialStatus = ($request->payment_method === 'qris') ? 'menunggu_verifikasi' : 'diproses';
 
         DB::beginTransaction();
         try {
-            $orderId = DB::table('orders')->insertGetId([
+            $orderInsertData = [
                 'user_id'          => Auth::id(),
                 'total_price'      => $totalPrice,
                 'status'           => $initialStatus,
@@ -210,7 +213,17 @@ class CustomerOrderController extends Controller
                 'notes'            => trim($notesCombined),
                 'created_at'       => now(),
                 'updated_at'       => now(),
-            ]);
+            ];
+
+            if (Schema::hasColumn('orders', 'whatsapp_phone')) {
+                $orderInsertData['whatsapp_phone'] = $whatsappPhone;
+            } elseif (Schema::hasColumn('orders', 'no_hp')) {
+                $orderInsertData['no_hp'] = $whatsappPhone;
+            } elseif (Schema::hasColumn('orders', 'phone')) {
+                $orderInsertData['phone'] = $whatsappPhone;
+            }
+
+            $orderId = DB::table('orders')->insertGetId($orderInsertData);
 
             foreach ($items as $item) {
                 $productId = (int) ($item['id'] ?? 0);
@@ -239,11 +252,23 @@ class CustomerOrderController extends Controller
 
             $earnedPoints = max(0, (int) $request->input('earned_points', $totalQty));
             $user = Auth::user();
-            if ($user && isset($user->points)) {
-                DB::table('users')->where('id', $user->id)->update([
-                    'points'     => (int) ($user->points ?? 0) + $earnedPoints,
-                    'updated_at' => now(),
-                ]);
+            if ($user) {
+                $userUpdate = [];
+
+                if (Schema::hasColumn('users', 'points')) {
+                    $userUpdate['points'] = (int) ($user->points ?? 0) + $earnedPoints;
+                }
+
+                if (Schema::hasColumn('users', 'no_hp') && empty($user->no_hp) && $whatsappPhone !== '') {
+                    $userUpdate['no_hp'] = $whatsappPhone;
+                }
+
+                if (! empty($userUpdate)) {
+                    if (Schema::hasColumn('users', 'updated_at')) {
+                        $userUpdate['updated_at'] = now();
+                    }
+                    DB::table('users')->where('id', $user->id)->update($userUpdate);
+                }
             }
 
             DB::commit();

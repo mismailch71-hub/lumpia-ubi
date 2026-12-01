@@ -9,22 +9,20 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Courier\CourierDashboardController;
 use App\Http\Controllers\Customer\CustomerOrderController;
+use App\Http\Controllers\OrderChatController;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
-use App\Http\Controllers\OrderChatController;
+use Illuminate\Validation\Rule;
 
 // 1. Landing Page Publik
 Route::get('/', function () {
     $products = Product::where('is_available', true)->get();
     return view('welcome', compact('products'));
 });
-
-// Route::get('/', function () {
-//     return view('maintenance');
-// });
 
 // 2. Route Autentikasi Manual (Guest)
 Route::middleware('guest')->group(function () {
@@ -53,17 +51,14 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 Route::get('/dashboard', function () {
     $user = auth()->user();
 
-    // Jika Role Admin -> Ke Dashboard Admin
     if ($user->hasRole('admin')) {
         return redirect()->route('admin.dashboard');
     }
 
-    // Jika Role Kurir -> Ke Dashboard Kurir
     if ($user->hasRole('kurir')) {
         return redirect()->route('courier.dashboard');
     }
 
-    // Jika Role Customer -> Ke Halaman Pesanan Customer
     return redirect()->route('customer.orders.index');
 })->middleware('auth')->name('dashboard');
 
@@ -134,9 +129,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
                 'couriers.name as courier_name'
             );
 
-        $hasRatingCol = \Illuminate\Support\Facades\Schema::hasColumn('orders', 'rating');
-        $hasReviewCol = \Illuminate\Support\Facades\Schema::hasColumn('orders', 'review');
-        $hasUlasanCol = \Illuminate\Support\Facades\Schema::hasColumn('orders', 'ulasan');
+        $hasRatingCol = Schema::hasColumn('orders', 'rating');
+        $hasReviewCol = Schema::hasColumn('orders', 'review');
+        $hasUlasanCol = Schema::hasColumn('orders', 'ulasan');
 
         if ($hasRatingCol || $hasReviewCol || $hasUlasanCol) {
             $query->where(function ($q) use ($hasRatingCol, $hasReviewCol, $hasUlasanCol) {
@@ -181,7 +176,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
         $validated = $request->validate([
             'name'     => ['required', 'string', 'max:150'],
-            'email'    => ['required', 'email', 'max:150', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($id)],
+            'email'    => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($id)],
             'password' => ['nullable', 'string', 'min:6', 'max:100'],
         ]);
 
@@ -192,7 +187,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ];
 
         if (! empty($validated['password'])) {
-            $updateData['password'] = \Illuminate\Support\Facades\Hash::make($validated['password']);
+            $updateData['password'] = Hash::make($validated['password']);
         }
 
         DB::table('users')->where('id', $id)->update($updateData);
@@ -212,14 +207,15 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
         $hasPhoneCol = Schema::hasColumn('users', 'phone');
         $hasNoHpCol = Schema::hasColumn('users', 'no_hp');
+        $hasWaCol = Schema::hasColumn('users', 'whatsapp');
 
         $rules = [
             'name'     => ['required', 'string', 'max:150'],
-            'email'    => ['required', 'email', 'max:150', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($id)],
+            'email'    => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($id)],
             'password' => ['nullable', 'string', 'min:6', 'max:100'],
         ];
 
-        if ($hasPhoneCol || $hasNoHpCol) {
+        if ($hasPhoneCol || $hasNoHpCol || $hasWaCol) {
             $rules['phone'] = ['nullable', 'string', 'max:30'];
         }
 
@@ -237,8 +233,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         if ($hasNoHpCol) {
             $updateData['no_hp'] = $validated['phone'] ?? null;
         }
+        if ($hasWaCol) {
+            $updateData['whatsapp'] = $validated['phone'] ?? null;
+        }
         if (! empty($validated['password'])) {
-            $updateData['password'] = \Illuminate\Support\Facades\Hash::make($validated['password']);
+            $updateData['password'] = Hash::make($validated['password']);
         }
 
         DB::table('users')->where('id', $id)->update($updateData);
@@ -339,12 +338,14 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::post('/orders/store', [CustomerOrderController::class, 'storeOrder'])->name('orders.store');
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
 
-    // [DITAMBAHKAN] Simpan Rating & Ulasan Pesanan Customer
+    // Simpan Rating & Ulasan Pesanan Customer
     Route::post('/orders/{id}/rating', function (Request $request, $id) {
         $validated = $request->validate([
             'rating'      => ['required', 'integer', 'min:1', 'max:5'],
-            'with_review' => ['nullable', 'boolean'],
+            'with_review' => ['nullable'],
             'review'      => ['nullable', 'string', 'max:1000'],
+            'ulasan'      => ['nullable', 'string', 'max:1000'],
+            'comment'     => ['nullable', 'string', 'max:1000'],
         ]);
 
         $userId = auth()->id();
@@ -362,27 +363,41 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
             return back()->with('error', 'Pesanan tidak ditemukan.');
         }
 
-        $updateData = [
-            'rating'     => (int) $validated['rating'],
-            'updated_at' => now(),
-        ];
+        $rawReview = trim((string) (
+            $validated['review']
+            ?? $validated['ulasan']
+            ?? $validated['comment']
+            ?? ''
+        ));
 
-        $hasReview = $request->boolean('with_review') && ! empty(trim((string) ($validated['review'] ?? '')));
-        $reviewText = $hasReview ? trim((string) $validated['review']) : null;
+        $withReviewFlag = $request->has('with_review')
+            ? $request->boolean('with_review')
+            : ($rawReview !== '');
 
+        $reviewText = ($withReviewFlag && $rawReview !== '') ? $rawReview : null;
+
+        $updateData = [];
+        if (Schema::hasColumn('orders', 'rating')) {
+            $updateData['rating'] = (int) $validated['rating'];
+        }
         if (Schema::hasColumn('orders', 'review')) {
             $updateData['review'] = $reviewText;
         }
         if (Schema::hasColumn('orders', 'ulasan')) {
             $updateData['ulasan'] = $reviewText;
         }
+        if (Schema::hasColumn('orders', 'updated_at')) {
+            $updateData['updated_at'] = now();
+        }
 
-        DB::table('orders')->where('id', $id)->update($updateData);
+        if (! empty($updateData)) {
+            DB::table('orders')->where('id', $id)->update($updateData);
+        }
 
         return back()->with('success', 'Rating dan ulasan pesanan #ORD-' . $id . ' berhasil disimpan.');
     })->name('orders.rating');
 
-    // [DITAMBAHKAN] Hapus Riwayat Pesanan Lama milik Customer
+    // Hapus Riwayat / Pesanan Milik Customer
     Route::delete('/orders/{id}', function ($id) {
         $userId = auth()->id();
         $orderQuery = DB::table('orders')->where('id', $id);
@@ -399,17 +414,60 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
             return back()->with('error', 'Pesanan tidak ditemukan.');
         }
 
-        if (! in_array(strtolower((string) ($order->status ?? '')), ['selesai', 'dibatalkan', 'batal', 'ditolak'])) {
-            return back()->with('error', 'Hanya pesanan yang sudah selesai atau dibatalkan yang dapat dihapus.');
+        $statusLower = strtolower((string) ($order->status ?? ''));
+        $allowedStatuses = [
+            'selesai',
+            'lunas',
+            'diproses',
+            'menunggu_verifikasi',
+            'pending',
+            'dibatalkan',
+            'batal',
+            'ditolak',
+        ];
+
+        if (! in_array($statusLower, $allowedStatuses)) {
+            return back()->with('error', 'Pesanan yang sedang dalam pengiriman tidak dapat dihapus.');
         }
 
-        if (Schema::hasTable('order_items')) {
-            DB::table('order_items')->where('order_id', $id)->delete();
-        }
+        DB::transaction(function () use ($id, $statusLower) {
+            if (Schema::hasTable('order_items')) {
+                $items = DB::table('order_items')->where('order_id', $id)->get();
 
-        DB::table('orders')->where('id', $id)->delete();
+                if (
+                    ! in_array($statusLower, ['selesai', 'lunas', 'ditolak', 'dibatalkan', 'batal'])
+                    && Schema::hasTable('products')
+                    && Schema::hasColumn('products', 'stock')
+                ) {
+                    foreach ($items as $item) {
+                        $product = DB::table('products')->where('id', $item->product_id)->lockForUpdate()->first();
+                        if ($product) {
+                            $productUpdate = [
+                                'stock' => (int) ($product->stock ?? 0) + (int) ($item->quantity ?? 0),
+                            ];
+                            if (Schema::hasColumn('products', 'updated_at')) {
+                                $productUpdate['updated_at'] = now();
+                            }
+                            DB::table('products')->where('id', $product->id)->update($productUpdate);
+                        }
+                    }
+                }
 
-        return back()->with('success', 'Riwayat pesanan #ORD-' . $id . ' berhasil dihapus.');
+                DB::table('order_items')->where('order_id', $id)->delete();
+            }
+
+            if (Schema::hasTable('order_messages')) {
+                if (Schema::hasColumn('order_messages', 'order_id')) {
+                    DB::table('order_messages')->where('order_id', $id)->delete();
+                } elseif (Schema::hasColumn('order_messages', 'id_order')) {
+                    DB::table('order_messages')->where('id_order', $id)->delete();
+                }
+            }
+
+            DB::table('orders')->where('id', $id)->delete();
+        });
+
+        return back()->with('success', 'Pesanan #ORD-' . $id . ' berhasil dihapus.');
     })->name('orders.destroy');
 
     Route::get('/profile', function () {
