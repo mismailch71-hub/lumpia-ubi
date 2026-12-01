@@ -22,7 +22,7 @@
         <span>Lumbi Uwuu Store</span>
     </div>
 
-    <!-- SIDEBAR / NAVIGASI UTAMA -->
+    <!-- SIDEBAR / NAVIGASI UTAMA (HANYA 3 MENU: BERANDA, LOGIN, DAFTAR AKUN) -->
     <aside class="sidebar">
         <div>
             <div class="sidebar-brand" style="display: flex; align-items: center; gap: 8px;">
@@ -38,16 +38,6 @@
                 @if (Route::has('register'))
                     <li><a href="{{ route('register') }}">Daftar Akun</a></li>
                 @endif
-                @auth
-                    <li>
-                        <form action="{{ route('logout') }}" method="POST" class="sidebar-menu-form">
-                            @csrf
-                            <button type="submit" class="sidebar-link-btn">Logout</button>
-                        </form>
-                    </li>
-                @else
-                    <li><a href="{{ route('login') }}" class="btn-mulai-pesan">Mulai Pesan</a></li>
-                @endauth
             </ul>
         </div>
     </aside>
@@ -118,7 +108,7 @@
                         <a href="{{ route('login') }}"
                            class="btn-submit-small btn-online btn-order-trigger"
                            style="display: block; text-align: center; text-decoration: none; background-color: #6b21a8; color: #ffffff; padding: 10px 14px; border-radius: 10px; font-weight: 700; margin-top: 10px;">
-                            Masuk untuk Memesan
+                            Pesan Sekarang
                         </a>
                     @endauth
                 </div>

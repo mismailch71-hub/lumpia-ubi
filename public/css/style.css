@@ -75,34 +75,8 @@ body.welcome-page {
     width: 280px;
     height: auto;
     border-radius: 24px;
+    border: 2px solid #d8b4fe;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
-}
-
-/* MENU MULAI PESAN MENGIKUTI BERANDA / LOGIN / DAFTAR AKUN (TANPA BACKGROUND) */
-.welcome-page .sidebar .sidebar-menu li .btn-mulai-pesan,
-.welcome-page .sidebar .sidebar-menu li a.btn-mulai-pesan,
-.welcome-page .btn-mulai-pesan {
-    background: none;
-    background-color: transparent;
-    color: inherit;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    padding: inherit;
-    margin: 0;
-    width: auto;
-    font-weight: inherit;
-    font-size: inherit;
-    line-height: inherit;
-    text-decoration: none;
-}
-
-.welcome-page .sidebar .sidebar-menu li .btn-mulai-pesan:hover,
-.welcome-page .sidebar .sidebar-menu li a.btn-mulai-pesan:hover,
-.welcome-page .btn-mulai-pesan:hover {
-    background: none;
-    background-color: transparent;
-    color: #e9d5ff;
 }
 
 .welcome-page .sidebar-menu-form {
@@ -112,15 +86,17 @@ body.welcome-page {
 }
 
 .welcome-page .sidebar-link-btn {
+    display: flex;
+    align-items: center;
     background: none;
     background-color: transparent;
     color: inherit;
     border: none;
     width: 100%;
+    box-sizing: border-box;
     text-align: left;
     cursor: pointer;
     font: inherit;
-    padding: inherit;
 }
 
 /* KATALOG PRODUK: MAKSIMAL 2 GAMBAR / KARTU PER BARIS LALU LANJUT KE BAWAH */
@@ -136,6 +112,38 @@ body.welcome-page {
     .product-grid.two-col-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
+    }
+}
+
+/* PENYERAGAMAN UKURAN & BORDER GAMBAR PRODUK (TANPA MERUSAK HERO BANNER) */
+.welcome-page .product-image-box,
+.welcome-page .product-img,
+.product-image-box,
+.product-img {
+    width: 100%;
+    height: 190px;
+    border-radius: 12px;
+    border: 1.5px solid #e9d5ff;
+    margin-bottom: 12px;
+    overflow: hidden;
+    background-color: #faf5ff;
+    box-sizing: border-box;
+}
+
+.welcome-page .product-image-box img,
+.welcome-page .product-img img,
+.product-image-box img,
+.product-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+@media (max-width: 768px) {
+    .welcome-page .product-image-box,
+    .product-image-box {
+        height: 130px;
     }
 }
 
@@ -174,12 +182,6 @@ body.welcome-page {
 .product-card:hover {
     transform: translateY(-4px);
     box-shadow: 0 10px 15px -3px rgba(107, 33, 168, 0.1);
-}
-.product-img img {
-    width: 100%;
-    height: 180px;
-    object-fit: cover;
-    border-radius: 14px;
 }
 .product-title {
     font-size: 18px;

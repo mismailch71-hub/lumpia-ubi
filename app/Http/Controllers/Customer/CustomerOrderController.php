@@ -30,7 +30,30 @@ class CustomerOrderController extends Controller
             $activePromo = $query->orderByDesc('id')->first();
         }
 
-        return view('customer.catalog', compact('products', 'user', 'activePromo'));
+        $loyaltySetting = Schema::hasTable('loyalty_settings')
+            ? DB::table('loyalty_settings')->orderByDesc('id')->first()
+            : null;
+
+        if (!$loyaltySetting) {
+            $loyaltySetting = (object) [
+                'points_per_item'   => 1,
+                'rupiah_per_point'  => 1,
+                'min_redeem_points' => 1,
+                'is_points_active'  => 1,
+            ];
+        }
+
+        $activeVouchers = Schema::hasTable('vouchers')
+            ? DB::table('vouchers')->where('is_active', 1)->orderBy('code')->get()
+            : collect();
+
+        return view('customer.catalog', compact(
+            'products',
+            'user',
+            'activePromo',
+            'loyaltySetting',
+            'activeVouchers'
+        ));
     }
 
     /**
@@ -149,7 +172,8 @@ class CustomerOrderController extends Controller
             'payment_proof'    => 'required_if:payment_method,qris|nullable|file|mimes:jpeg,png,jpg,webp,jfif|max:4096',
             'notes'            => 'nullable|string|max:255',
             'shipping_cost'    => 'nullable|numeric|min:0',
-            'earned_points'    => 'nullable|integer|min:0',
+            'redeem_points'    => 'nullable|integer|min:0',
+            'voucher_code'     => 'nullable|string|max:50',
         ], [
             'cart_items.required'         => 'Keranjang masih kosong. Silakan tambahkan produk terlebih dahulu.',
             'whatsapp_phone.required'     => 'Nomor HP WhatsApp wajib diisi untuk verifikasi pembayaran.',
@@ -177,7 +201,16 @@ class CustomerOrderController extends Controller
         }
 
         $shippingFee = max(0, (int) $request->input('shipping_cost', 0));
-        $totalPrice  = $subtotal + $shippingFee;
+        $grossTotal = $subtotal + $shippingFee;
+
+        $loyaltySetting = Schema::hasTable('loyalty_settings')
+            ? DB::table('loyalty_settings')->orderByDesc('id')->first()
+            : null;
+
+        $pointsActive = $loyaltySetting ? (bool) ($loyaltySetting->is_points_active ?? true) : true;
+        $pointsPerItem = $loyaltySetting ? max(0, (int) ($loyaltySetting->points_per_item ?? 1)) : 1;
+        $rupiahPerPoint = $loyaltySetting ? max(1, (int) ($loyaltySetting->rupiah_per_point ?? 1)) : 1;
+        $minRedeemPoints = $loyaltySetting ? max(1, (int) ($loyaltySetting->min_redeem_points ?? 1)) : 1;
 
         $proofPath = null;
         $proofHash = null;
@@ -197,11 +230,87 @@ class CustomerOrderController extends Controller
         }
 
         $whatsappPhone = trim((string) $request->input('whatsapp_phone'));
-        $notesCombined = '[' . implode(', ', $variantSummary) . '] (WA: ' . $whatsappPhone . ') ' . ($request->notes ?? '');
         $initialStatus = ($request->payment_method === 'qris') ? 'menunggu_verifikasi' : 'diproses';
+        $voucherCodeInput = strtoupper(trim((string) $request->input('voucher_code', '')));
+        $requestedPoints = max(0, (int) $request->input('redeem_points', 0));
 
         DB::beginTransaction();
         try {
+            $user = DB::table('users')->where('id', Auth::id())->lockForUpdate()->first();
+            $availablePoints = (int) ($user->points ?? 0);
+
+            $pointsUsed = 0;
+            if ($pointsActive && $requestedPoints > 0) {
+                if ($requestedPoints < $minRedeemPoints) {
+                    DB::rollBack();
+                    return back()->withErrors([
+                        'redeem_points' => "Minimal penukaran adalah {$minRedeemPoints} poin."
+                    ])->withInput();
+                }
+                if ($requestedPoints > $availablePoints) {
+                    DB::rollBack();
+                    return back()->withErrors([
+                        'redeem_points' => 'Poin yang ingin ditukar melebihi saldo poin Anda.'
+                    ])->withInput();
+                }
+
+                $maxPointsByTotal = (int) floor($grossTotal / $rupiahPerPoint);
+                $pointsUsed = min($requestedPoints, $availablePoints, $maxPointsByTotal);
+            }
+
+            $pointsDiscount = $pointsUsed * $rupiahPerPoint;
+
+            $voucherDiscount = 0;
+            $appliedVoucherCode = null;
+
+            if ($voucherCodeInput !== '' && Schema::hasTable('vouchers')) {
+                $voucher = DB::table('vouchers')
+                    ->where('code', $voucherCodeInput)
+                    ->where('is_active', 1)
+                    ->first();
+
+                if (!$voucher) {
+                    DB::rollBack();
+                    return back()->withErrors([
+                        'voucher_code' => 'Kode voucher tidak ditemukan atau sudah tidak aktif.'
+                    ])->withInput();
+                }
+
+                if ($subtotal < (int) ($voucher->min_order_amount ?? 0)) {
+                    DB::rollBack();
+                    return back()->withErrors([
+                        'voucher_code' => 'Minimal belanja untuk voucher ini adalah Rp ' . number_format((int) $voucher->min_order_amount, 0, ',', '.') . '.'
+                    ])->withInput();
+                }
+
+                $remainingAfterPoints = max(0, $grossTotal - $pointsDiscount);
+
+                if ($voucher->discount_type === 'percent') {
+                    $voucherDiscount = (int) floor(($subtotal * (int) $voucher->discount_value) / 100);
+                    if (!empty($voucher->max_discount)) {
+                        $voucherDiscount = min($voucherDiscount, (int) $voucher->max_discount);
+                    }
+                } else {
+                    $voucherDiscount = (int) $voucher->discount_value;
+                }
+
+                $voucherDiscount = min($voucherDiscount, $remainingAfterPoints);
+                $appliedVoucherCode = $voucher->code;
+            }
+
+            $totalPrice = max(0, $grossTotal - $pointsDiscount - $voucherDiscount);
+            $earnedPoints = $pointsActive ? ($totalQty * $pointsPerItem) : 0;
+
+            $extraNotes = [];
+            if ($pointsUsed > 0) {
+                $extraNotes[] = "Tukar {$pointsUsed} Poin (-Rp " . number_format($pointsDiscount, 0, ',', '.') . ')';
+            }
+            if ($appliedVoucherCode) {
+                $extraNotes[] = "Voucher {$appliedVoucherCode} (-Rp " . number_format($voucherDiscount, 0, ',', '.') . ')';
+            }
+            $promoSummaryText = count($extraNotes) ? ' [' . implode(' | ', $extraNotes) . ']' : '';
+            $notesCombined = '[' . implode(', ', $variantSummary) . '] (WA: ' . $whatsappPhone . ')' . $promoSummaryText . ' ' . ($request->notes ?? '');
+
             $orderInsertData = [
                 'user_id'          => Auth::id(),
                 'total_price'      => $totalPrice,
@@ -221,6 +330,13 @@ class CustomerOrderController extends Controller
                 $orderInsertData['no_hp'] = $whatsappPhone;
             } elseif (Schema::hasColumn('orders', 'phone')) {
                 $orderInsertData['phone'] = $whatsappPhone;
+            }
+
+            if (Schema::hasColumn('orders', 'points_used')) {
+                $orderInsertData['points_used'] = $pointsUsed;
+            }
+            if (Schema::hasColumn('orders', 'points_earned')) {
+                $orderInsertData['points_earned'] = $earnedPoints;
             }
 
             $orderId = DB::table('orders')->insertGetId($orderInsertData);
@@ -250,25 +366,18 @@ class CustomerOrderController extends Controller
                 }
             }
 
-            $earnedPoints = max(0, (int) $request->input('earned_points', $totalQty));
-            $user = Auth::user();
-            if ($user) {
-                $userUpdate = [];
-
-                if (Schema::hasColumn('users', 'points')) {
-                    $userUpdate['points'] = (int) ($user->points ?? 0) + $earnedPoints;
-                }
+            if ($user && Schema::hasColumn('users', 'points')) {
+                $newPointsBalance = max(0, $availablePoints - $pointsUsed) + $earnedPoints;
+                $userUpdate = ['points' => $newPointsBalance];
 
                 if (Schema::hasColumn('users', 'no_hp') && empty($user->no_hp) && $whatsappPhone !== '') {
                     $userUpdate['no_hp'] = $whatsappPhone;
                 }
-
-                if (! empty($userUpdate)) {
-                    if (Schema::hasColumn('users', 'updated_at')) {
-                        $userUpdate['updated_at'] = now();
-                    }
-                    DB::table('users')->where('id', $user->id)->update($userUpdate);
+                if (Schema::hasColumn('users', 'updated_at')) {
+                    $userUpdate['updated_at'] = now();
                 }
+
+                DB::table('users')->where('id', $user->id)->update($userUpdate);
             }
 
             DB::commit();

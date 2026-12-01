@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Menu Promo Lumbi Uwuu Store</title>
+    <title>Menu Promo, Poin &amp; Voucher - Lumbi Uwuu Store</title>
     <link rel="stylesheet" href="{{ asset('css/admin-style.css') }}?v={{ time() }}">
     <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}?v={{ time() }}">
 </head>
@@ -40,12 +40,18 @@
     <main class="main-content">
         <div class="header-title">
             <h2>Pemberitahuan &amp; Pengaturan Promo</h2>
-            <p>Kelola informasi promo yang tampil di halaman customer serta poin loyalitas (1 poin = Rp 1 setelah pembayaran lunas).</p>
+            <p>Kelola informasi promo, aturan poin loyalitas (1 poin = Rp 1 setelah pembayaran lunas), serta kode voucher.</p>
         </div>
 
         @if(session('success'))
             <div class="alert-success admin-alert-spacing">
                 {{ session('success') }}
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div class="admin-alert-error admin-alert-spacing">
+                {{ session('error') }}
             </div>
         @endif
 
@@ -60,7 +66,7 @@
         @endif
 
         <div class="section-box">
-            <h3>Form Promo Aktif</h3>
+            <h3>Form Promo &amp; Pengaturan Poin</h3>
             <form action="{{ route('admin.promos.store') }}" method="POST" id="adminPromoForm">
                 @csrf
                 <div class="form-group">
@@ -90,10 +96,133 @@
                     </select>
                 </div>
 
+                <hr class="profile-divider">
+                <h4>Pengaturan Poin Loyalitas</h4>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                    <div class="form-group">
+                        <label for="pointsPerItem">Poin per Produk Terjual</label>
+                        <input type="number" id="pointsPerItem" name="points_per_item" min="0" max="100" class="form-control"
+                               value="{{ old('points_per_item', $loyaltySetting->points_per_item ?? 1) }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rupiahPerPoint">Nilai Tukar 1 Poin (Rp)</label>
+                        <input type="number" id="rupiahPerPoint" name="rupiah_per_point" min="1" max="100000" class="form-control"
+                               value="{{ old('rupiah_per_point', $loyaltySetting->rupiah_per_point ?? 1) }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="minRedeemPoints">Minimal Tukar Poin</label>
+                        <input type="number" id="minRedeemPoints" name="min_redeem_points" min="1" max="100000" class="form-control"
+                               value="{{ old('min_redeem_points', $loyaltySetting->min_redeem_points ?? 1) }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="isPointsActive">Status Poin</label>
+                        <select id="isPointsActive" name="is_points_active" class="form-control">
+                            <option value="1" {{ (int) old('is_points_active', $loyaltySetting->is_points_active ?? 1) === 1 ? 'selected' : '' }}>Aktif</option>
+                            <option value="0" {{ (int) old('is_points_active', $loyaltySetting->is_points_active ?? 1) === 0 ? 'selected' : '' }}>Nonaktif</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div class="modal-footer-actions">
-                    <button type="submit" class="btn-submit-small">Simpan Promo</button>
+                    <button type="submit" class="btn-submit-small">Simpan Promo &amp; Poin</button>
                 </div>
             </form>
+        </div>
+
+        <div class="section-box" style="margin-top: 24px;">
+            <h3>Tambah Voucher Diskon</h3>
+            <form action="{{ route('admin.promos.vouchers.store') }}" method="POST">
+                @csrf
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                    <div class="form-group">
+                        <label for="voucherCode">Kode Voucher</label>
+                        <input type="text" id="voucherCode" name="code" class="form-control" placeholder="Contoh: LUMBI5RB" value="{{ old('code') }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="discountType">Tipe Diskon</label>
+                        <select id="discountType" name="discount_type" class="form-control">
+                            <option value="fixed" {{ old('discount_type') === 'fixed' ? 'selected' : '' }}>Potongan Rupiah (Rp)</option>
+                            <option value="percent" {{ old('discount_type') === 'percent' ? 'selected' : '' }}>Persentase (%)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="discountValue">Nilai Diskon</label>
+                        <input type="number" id="discountValue" name="discount_value" min="1" class="form-control" placeholder="Contoh: 5000 atau 10" value="{{ old('discount_value') }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="minOrderAmount">Minimal Belanja (Rp)</label>
+                        <input type="number" id="minOrderAmount" name="min_order_amount" min="0" class="form-control" value="{{ old('min_order_amount', 0) }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="maxDiscount">Maks. Diskon % (Opsional)</label>
+                        <input type="number" id="maxDiscount" name="max_discount" min="1" class="form-control" value="{{ old('max_discount') }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="voucherActive">Status</label>
+                        <select id="voucherActive" name="is_active" class="form-control">
+                            <option value="1" selected>Aktif</option>
+                            <option value="0">Nonaktif</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-footer-actions">
+                    <button type="submit" class="btn-submit-small">Tambah Voucher</button>
+                </div>
+            </form>
+
+            <div class="table-responsive" style="margin-top: 20px;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Kode</th>
+                            <th>Diskon</th>
+                            <th>Min. Belanja</th>
+                            <th>Status</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($vouchers as $voucher)
+                            <tr>
+                                <td><strong>{{ $voucher->code }}</strong></td>
+                                <td>
+                                    @if($voucher->discount_type === 'percent')
+                                        {{ $voucher->discount_value }}%
+                                        @if(!empty($voucher->max_discount))
+                                            (Maks Rp {{ number_format($voucher->max_discount, 0, ',', '.') }})
+                                        @endif
+                                    @else
+                                        Rp {{ number_format($voucher->discount_value, 0, ',', '.') }}
+                                    @endif
+                                </td>
+                                <td>Rp {{ number_format($voucher->min_order_amount ?? 0, 0, ',', '.') }}</td>
+                                <td>{{ (int) ($voucher->is_active ?? 0) === 1 ? 'Aktif' : 'Nonaktif' }}</td>
+                                <td>
+                                    <form action="{{ route('admin.promos.vouchers.destroy', $voucher->id) }}" method="POST" onsubmit="return confirm('Hapus voucher ini?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn-delete-small">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" style="text-align: center;">Belum ada voucher terdaftar.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </main>
 

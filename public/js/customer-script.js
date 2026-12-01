@@ -361,16 +361,63 @@ function calculateTotal() {
     const grandTotalEl = document.getElementById('textGrandTotal');
     const distanceEl = document.getElementById('textDistance');
     const pointsEl = document.getElementById('textPointsEarned');
+    const pointsDiscountEl = document.getElementById('textPointsDiscount');
+    const voucherDiscountEl = document.getElementById('textVoucherDiscount');
+    const summaryBox = document.querySelector('.order-summary-box');
+
+    const pointsActive = summaryBox ? summaryBox.dataset.pointsActive === '1' : true;
+    const pointsPerItem = summaryBox ? Math.max(0, Number(summaryBox.dataset.pointsPerItem || 1)) : 1;
+    const rupiahPerPoint = summaryBox ? Math.max(1, Number(summaryBox.dataset.rupiahPerPoint || 1)) : 1;
 
     const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const totalProducts = cart.reduce((sum, item) => sum + item.qty, 0);
     const shippingFee = calculatedDistanceKm <= 0 ? 0 : Math.ceil(calculatedDistanceKm) * 1000;
-    const grandTotal = subtotal + shippingFee;
+    const grossTotal = subtotal + shippingFee;
+
+    const redeemInput = document.getElementById('redeemPointsInput');
+    const maxUserPoints = redeemInput ? Math.max(0, Number(redeemInput.max || 0)) : 0;
+    let redeemPoints = redeemInput ? Math.max(0, Number(redeemInput.value || 0)) : 0;
+    if (redeemPoints > maxUserPoints) {
+        redeemPoints = maxUserPoints;
+        if (redeemInput) redeemInput.value = maxUserPoints;
+    }
+
+    const maxPointsByTotal = Math.floor(grossTotal / rupiahPerPoint);
+    const effectivePointsUsed = pointsActive ? Math.min(redeemPoints, maxPointsByTotal) : 0;
+    const pointsDiscount = effectivePointsUsed * rupiahPerPoint;
+
+    const voucherSelect = document.getElementById('voucherCodeInput');
+    let voucherDiscount = 0;
+    if (voucherSelect && voucherSelect.value) {
+        const opt = voucherSelect.options[voucherSelect.selectedIndex];
+        const vType = opt ? opt.dataset.type : 'none';
+        const vVal = opt ? Number(opt.dataset.value || 0) : 0;
+        const vMin = opt ? Number(opt.dataset.min || 0) : 0;
+        const vMax = opt ? Number(opt.dataset.max || 0) : 0;
+        const remainingAfterPoints = Math.max(0, grossTotal - pointsDiscount);
+
+        if (subtotal >= vMin && vVal > 0) {
+            if (vType === 'percent') {
+                voucherDiscount = Math.floor((subtotal * vVal) / 100);
+                if (vMax > 0) {
+                    voucherDiscount = Math.min(voucherDiscount, vMax);
+                }
+            } else if (vType === 'fixed') {
+                voucherDiscount = vVal;
+            }
+            voucherDiscount = Math.min(voucherDiscount, remainingAfterPoints);
+        }
+    }
+
+    const earnedPoints = pointsActive ? (totalProducts * pointsPerItem) : 0;
+    const grandTotal = Math.max(0, grossTotal - pointsDiscount - voucherDiscount);
 
     if (subtotalEl) subtotalEl.innerText = formatRupiah(subtotal);
     if (distanceEl) distanceEl.innerText = calculatedDistanceKm.toFixed(1).replace('.', ',') + ' km';
     if (shippingEl) shippingEl.innerText = formatRupiah(shippingFee);
-    if (pointsEl) pointsEl.innerText = `+${totalProducts} Poin`;
+    if (pointsDiscountEl) pointsDiscountEl.innerText = '-' + formatRupiah(pointsDiscount);
+    if (voucherDiscountEl) voucherDiscountEl.innerText = '-' + formatRupiah(voucherDiscount);
+    if (pointsEl) pointsEl.innerText = `+${earnedPoints} Poin`;
     if (grandTotalEl) grandTotalEl.innerText = formatRupiah(grandTotal);
 
     const shippingInput = document.getElementById('shippingCostInput');
@@ -378,7 +425,7 @@ function calculateTotal() {
     const pointsInput = document.getElementById('earnedPointsInput');
     if (shippingInput) shippingInput.value = shippingFee;
     if (distanceInput) distanceInput.value = calculatedDistanceKm;
-    if (pointsInput) pointsInput.value = totalProducts;
+    if (pointsInput) pointsInput.value = earnedPoints;
 }
 
 function handlePaymentMethodChange() {

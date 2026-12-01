@@ -80,18 +80,39 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // CRUD Produk Lumpia Ubi
     Route::resource('products', ProductController::class);
 
-    // Menu Promo
+    // Menu Promo, Pengaturan Poin & Voucher
     Route::get('/promos', function () {
         $promo = DB::table('promos')->orderByDesc('id')->first();
 
-        return view('admin.promos.index', compact('promo'));
+        $loyaltySetting = Schema::hasTable('loyalty_settings')
+            ? DB::table('loyalty_settings')->orderByDesc('id')->first()
+            : null;
+
+        if (!$loyaltySetting) {
+            $loyaltySetting = (object) [
+                'points_per_item'   => 1,
+                'rupiah_per_point'  => 1,
+                'min_redeem_points' => 1,
+                'is_points_active'  => 1,
+            ];
+        }
+
+        $vouchers = Schema::hasTable('vouchers')
+            ? DB::table('vouchers')->orderByDesc('id')->get()
+            : collect();
+
+        return view('admin.promos.index', compact('promo', 'loyaltySetting', 'vouchers'));
     })->name('promos.index');
 
     Route::post('/promos', function (Request $request) {
         $data = $request->validate([
-            'title'       => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'max:1000'],
-            'is_active'   => ['required', 'boolean'],
+            'title'             => ['required', 'string', 'max:255'],
+            'description'       => ['required', 'string', 'max:1000'],
+            'is_active'         => ['required', 'boolean'],
+            'points_per_item'   => ['nullable', 'integer', 'min:0', 'max:100'],
+            'rupiah_per_point'  => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'min_redeem_points' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'is_points_active'  => ['nullable', 'boolean'],
         ]);
 
         $existing = DB::table('promos')->orderByDesc('id')->first();
@@ -115,8 +136,66 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
             ]);
         }
 
-        return redirect()->route('admin.promos.index')->with('success', 'Pengaturan promo berhasil disimpan ke database.');
+        if (Schema::hasTable('loyalty_settings')) {
+            $settingData = [
+                'points_per_item'   => (int) ($data['points_per_item'] ?? 1),
+                'rupiah_per_point'  => (int) ($data['rupiah_per_point'] ?? 1),
+                'min_redeem_points' => (int) ($data['min_redeem_points'] ?? 1),
+                'is_points_active'  => $request->has('is_points_active') ? (bool) $request->input('is_points_active') : true,
+                'updated_at'        => now(),
+            ];
+
+            $existingSetting = DB::table('loyalty_settings')->orderByDesc('id')->first();
+            if ($existingSetting) {
+                DB::table('loyalty_settings')->where('id', $existingSetting->id)->update($settingData);
+            } else {
+                $settingData['created_at'] = now();
+                DB::table('loyalty_settings')->insert($settingData);
+            }
+        }
+
+        return redirect()->route('admin.promos.index')->with('success', 'Pengaturan promo & poin berhasil disimpan.');
     })->name('promos.store');
+
+    Route::post('/promos/vouchers', function (Request $request) {
+        if (!Schema::hasTable('vouchers')) {
+            return redirect()->route('admin.promos.index')->with('error', 'Tabel vouchers belum tersedia. Jalankan migrasi terlebih dahulu.');
+        }
+
+        $data = $request->validate([
+            'code'             => ['required', 'string', 'max:50', 'unique:vouchers,code'],
+            'discount_type'    => ['required', 'in:fixed,percent'],
+            'discount_value'   => ['required', 'integer', 'min:1'],
+            'min_order_amount' => ['nullable', 'integer', 'min:0'],
+            'max_discount'     => ['nullable', 'integer', 'min:1'],
+            'is_active'        => ['required', 'boolean'],
+        ]);
+
+        if ($data['discount_type'] === 'percent' && $data['discount_value'] > 100) {
+            return back()->withErrors(['discount_value' => 'Diskon persentase maksimal 100%.'])->withInput();
+        }
+
+        DB::table('vouchers')->insert([
+            'code'             => strtoupper(trim($data['code'])),
+            'discount_type'    => $data['discount_type'],
+            'discount_value'   => (int) $data['discount_value'],
+            'min_order_amount' => (int) ($data['min_order_amount'] ?? 0),
+            'max_discount'     => $data['discount_type'] === 'percent' ? ($data['max_discount'] ?? null) : null,
+            'is_active'        => (bool) $data['is_active'],
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+
+        return redirect()->route('admin.promos.index')->with('success', 'Voucher baru berhasil ditambahkan.');
+    })->name('promos.vouchers.store');
+
+    Route::delete('/promos/vouchers/{id}', function ($id) {
+        if (Schema::hasTable('vouchers')) {
+            DB::table('vouchers')->where('id', $id)->delete();
+        }
+
+        return redirect()->route('admin.promos.index')->with('success', 'Voucher berhasil dihapus.');
+    })->name('promos.vouchers.destroy');
 
     // Menu Ulasan & Rating
     Route::get('/reviews', function () {

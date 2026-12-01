@@ -154,37 +154,6 @@
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
 }
 
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-    gap: 12px;
-}
-
-.modal-header h3 {
-    margin: 0;
-    color: #1e293b;
-}
-
-.btn-close-modal {
-    background: #f1f5f9;
-    border: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-    color: #475569;
-    flex-shrink: 0;
-}
-
-.btn-close-modal:hover {
-    background: #e2e8f0;
-    color: #0f172a;
-}
-
 .modal-product-summary {
     display: flex;
     align-items: center;
@@ -361,6 +330,11 @@ body.layout-bottom .main-content {
     gap: 10px;
 }
 
+.promo-banner-box p {
+    margin: 8px 0 0 0;
+    font-size: 13px;
+}
+
 .promo-pill {
     background: rgba(255, 255, 255, 0.2);
     padding: 4px 10px;
@@ -407,6 +381,13 @@ body.layout-bottom .main-content {
     border-radius: 10px;
     padding: 14px;
     margin-bottom: 14px;
+}
+
+.cart-picker-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #581c87;
+    margin-bottom: 8px;
 }
 
 .cart-picker-grid {
@@ -487,16 +468,6 @@ body.layout-bottom .main-content {
 .chat-input-row {
     display: flex;
     gap: 8px;
-}
-
-.rating-box-row {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px dashed #cbd5e1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 
 /* ==========================================
@@ -702,25 +673,23 @@ body.layout-bottom .main-content {
     transform: scale(1.15);
 }
 
-.promo-banner-box p {
-    margin: 8px 0 0 0;
-    font-size: 13px;
-}
-
-.header-actions-group {
+.header-actions-group,
+.customer-header-actions {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
 }
 
-.product-card-actions {
+.product-card-actions,
+.customer-product-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
 }
 
-.btn-checkout-dark {
+.btn-checkout-dark,
+.customer-btn-checkout {
     background: #3b0764;
     color: #ffffff;
 }
@@ -736,13 +705,6 @@ body.layout-bottom .main-content {
 .modal-scrollable {
     max-height: 92vh;
     overflow-y: auto;
-}
-
-.cart-picker-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: #581c87;
-    margin-bottom: 8px;
 }
 
 .form-group-compact {
@@ -820,14 +782,6 @@ body.layout-bottom .main-content {
     padding: 6px;
 }
 
-.modal-footer-actions {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    margin-top: 16px;
-}
-
 .order-date-text {
     color: #64748b;
     font-size: 12px;
@@ -860,70 +814,6 @@ body.layout-bottom .main-content {
     font-size: 12px;
 }
 
-.rating-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: #1e293b;
-}
-
-.rating-select {
-    width: auto;
-    padding: 5px 10px;
-    font-size: 12px;
-}
-
-.rating-submit-btn {
-    padding: 5px 12px;
-    font-size: 12px;
-}
-
-.rating-status-text {
-    font-size: 12px;
-    color: #166534;
-    font-weight: 600;
-}
-
-/* ==========================================
-8. CUSTOM SCROLLBAR TEMA LUMBI UWUU
-   ========================================== */
-html,
-.modal-content {
-    scrollbar-width: thin;
-    scrollbar-color: #7e22ce #f1f5f9;
-}
-
-html::-webkit-scrollbar,
-.modal-content::-webkit-scrollbar {
-    width: 9px;
-    height: 9px;
-}
-
-html::-webkit-scrollbar-track,
-.modal-content::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 999px;
-}
-
-html::-webkit-scrollbar-thumb,
-.modal-content::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, #7e22ce 0%, #581c87 100%);
-    border-radius: 999px;
-    border: 2px solid #f1f5f9;
-}
-
-html::-webkit-scrollbar-thumb:hover,
-.modal-content::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, #6b21a8 0%, #3b0764 100%);
-}
-
-/* Perbaikan tata letak aksi katalog, header & footer modal */
-.customer-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
 .customer-alert-gap {
     margin-bottom: 16px;
 }
@@ -941,17 +831,6 @@ html::-webkit-scrollbar-thumb:hover,
 .customer-error-list {
     margin: 6px 0 0 0;
     padding-left: 18px;
-}
-
-.customer-product-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-}
-
-.customer-btn-checkout {
-    background: #3b0764;
-    color: #ffffff;
 }
 
 .customer-modal-footer {
@@ -980,7 +859,7 @@ html::-webkit-scrollbar-thumb:hover,
     cursor: pointer;
 }
 
-/* Thread Chat Kurir di Halaman Pesanan Customer (Gaya Chat Tanpa WA Eksternal & Tanpa Ikon) */
+/* Thread Chat Kurir di Halaman Pesanan Customer */
 .customer-chat-panel {
     border: 1px solid #e2e8f0;
     border-radius: 12px;
@@ -1043,18 +922,9 @@ html::-webkit-scrollbar-thumb:hover,
     white-space: nowrap;
 }
 
-/* Profil Customer Gaya Kartu Ringkasan + Toggle Edit */
+/* Profil Customer & Aksi Pesanan */
 .customer-address-info-box {
     grid-column: 1 / -1;
-}
-
-.btn-profile-submit {
-    padding: 10px 20px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    border: none;
 }
 
 .order-summary-action-row {
@@ -1091,20 +961,43 @@ html::-webkit-scrollbar-thumb:hover,
     background-color: #b91c1c;
 }
 
+/* Rating & Ulasan */
 .rating-review-form {
     margin-top: 14px;
 }
 
 .rating-box-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #cbd5e1;
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rating-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
 }
 
 .rating-select {
     width: auto;
     min-width: 140px;
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+.rating-submit-btn {
+    padding: 5px 12px;
+    font-size: 12px;
+}
+
+.rating-status-text {
+    font-size: 12px;
+    color: #166534;
+    font-weight: 600;
 }
 
 .review-checkbox-label {

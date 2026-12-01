@@ -14,6 +14,9 @@
         $currentUser = $user ?? auth()->user();
         $userPoints = $currentUser->points ?? 0;
         $hasActivePromo = isset($activePromo) && $activePromo && (int) ($activePromo->is_active ?? 0) === 1;
+        $rupiahPerPointVal = $loyaltySetting->rupiah_per_point ?? 1;
+        $pointsPerItemVal = $loyaltySetting->points_per_item ?? 1;
+        $pointsActiveVal = (int) ($loyaltySetting->is_points_active ?? 1) === 1;
     @endphp
 
     <div class="mobile-top-header">
@@ -220,6 +223,43 @@
                     </select>
                 </div>
 
+                @if($pointsActiveVal)
+                    <div class="form-group">
+                        <label for="redeemPointsInput">
+                            Tukar Poin (Saldo: {{ $userPoints }} Poin | 1 Poin = Rp {{ number_format($rupiahPerPointVal, 0, ',', '.') }})
+                        </label>
+                        <input type="number" name="redeem_points" id="redeemPointsInput"
+                               class="form-control" min="0" max="{{ $userPoints }}"
+                               value="{{ old('redeem_points', 0) }}"
+                               oninput="calculateTotal()" onchange="calculateTotal()">
+                    </div>
+                @endif
+
+                @if(isset($activeVouchers) && $activeVouchers->count() > 0)
+                    <div class="form-group">
+                        <label for="voucherCodeInput">Kode Voucher (Opsional)</label>
+                        <select name="voucher_code" id="voucherCodeInput" class="form-control" onchange="calculateTotal()">
+                            <option value="" data-type="none" data-value="0" data-min="0" data-max="0">-- Tidak Pakai Voucher --</option>
+                            @foreach($activeVouchers as $v)
+                                <option value="{{ $v->code }}"
+                                        data-type="{{ $v->discount_type }}"
+                                        data-value="{{ $v->discount_value }}"
+                                        data-min="{{ $v->min_order_amount ?? 0 }}"
+                                        data-max="{{ $v->max_discount ?? 0 }}"
+                                        {{ strtoupper(old('voucher_code')) === strtoupper($v->code) ? 'selected' : '' }}>
+                                    {{ $v->code }} —
+                                    @if($v->discount_type === 'percent')
+                                        Diskon {{ $v->discount_value }}%
+                                    @else
+                                        Potongan Rp {{ number_format($v->discount_value, 0, ',', '.') }}
+                                    @endif
+                                    (Min. Rp {{ number_format($v->min_order_amount ?? 0, 0, ',', '.') }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+
                 <div id="qrisPaymentBox" class="payment-instruction-box modal-hidden">
                     <div class="qris-title">
                         Scan QRIS: <span class="qris-brand">LUMBI UWUUU</span>
@@ -240,7 +280,10 @@
                     <input type="text" name="notes" class="form-control" placeholder="Misal: Pagar warna hitam / Titip satpam">
                 </div>
 
-                <div class="order-summary-box">
+                <div class="order-summary-box"
+                     data-points-active="{{ $pointsActiveVal ? '1' : '0' }}"
+                     data-points-per-item="{{ $pointsPerItemVal }}"
+                     data-rupiah-per-point="{{ $rupiahPerPointVal }}">
                     <div class="summary-row">
                         <span>Subtotal Produk:</span>
                         <strong id="textSubtotal">Rp 0</strong>
@@ -254,7 +297,15 @@
                         <strong id="textShipping">Rp 0</strong>
                     </div>
                     <div class="summary-row">
-                        <span>Estimasi Poin Didapat (+1 / produk):</span>
+                        <span>Potongan Poin:</span>
+                        <strong id="textPointsDiscount">-Rp 0</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>Potongan Voucher:</span>
+                        <strong id="textVoucherDiscount">-Rp 0</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>Estimasi Poin Didapat (+{{ $pointsPerItemVal }} / produk):</span>
                         <strong id="textPointsEarned">+0 Poin</strong>
                     </div>
                     <div class="summary-row total">
