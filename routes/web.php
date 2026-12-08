@@ -166,6 +166,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
             'code'             => ['required', 'string', 'max:50', 'unique:vouchers,code'],
             'discount_type'    => ['required', 'in:fixed,percent'],
             'discount_value'   => ['required', 'integer', 'min:1'],
+            'points_cost'      => ['nullable', 'integer', 'min:1', 'max:100000'],
             'min_order_amount' => ['nullable', 'integer', 'min:0'],
             'max_discount'     => ['nullable', 'integer', 'min:1'],
             'is_active'        => ['required', 'boolean'],
@@ -175,7 +176,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
             return back()->withErrors(['discount_value' => 'Diskon persentase maksimal 100%.'])->withInput();
         }
 
-        DB::table('vouchers')->insert([
+        $insertData = [
             'code'             => strtoupper(trim($data['code'])),
             'discount_type'    => $data['discount_type'],
             'discount_value'   => (int) $data['discount_value'],
@@ -184,7 +185,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
             'is_active'        => (bool) $data['is_active'],
             'created_at'       => now(),
             'updated_at'       => now(),
-        ]);
+        ];
+
+        if (Schema::hasColumn('vouchers', 'points_cost')) {
+            $insertData['points_cost'] = (int) ($data['points_cost'] ?? 10);
+        }
+
+        DB::table('vouchers')->insert($insertData);
 
         return redirect()->route('admin.promos.index')->with('success', 'Voucher baru berhasil ditambahkan.');
     })->name('promos.vouchers.store');
@@ -414,6 +421,8 @@ Route::middleware(['auth', 'role:kurir'])->prefix('courier')->name('courier.')->
 // RUTE KHUSUS CUSTOMER
 Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer.')->group(function () {
     Route::get('/catalog', [CustomerOrderController::class, 'catalog'])->name('catalog');
+    Route::get('/vouchers', [CustomerOrderController::class, 'vouchers'])->name('vouchers.index');
+    Route::post('/vouchers/{id}/redeem', [CustomerOrderController::class, 'redeemVoucher'])->name('vouchers.redeem');
     Route::post('/orders/store', [CustomerOrderController::class, 'storeOrder'])->name('orders.store');
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
 

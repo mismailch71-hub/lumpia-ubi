@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class OrderController extends Controller
 {
@@ -106,7 +107,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Update Status Pesanan Manual oleh Admin
+     * Update Status Pesanan Manual oleh Admin & Cairkan Poin Saat Lunas/Selesai
      */
     public function updateStatus(Request $request, $id)
     {
@@ -114,13 +115,83 @@ class OrderController extends Controller
             'status' => 'required|in:pending,menunggu_verifikasi,diproses,dalam_pengiriman,selesai,dibatalkan,ditolak',
         ]);
 
-        DB::table('orders')
-            ->where('id', $id)
-            ->update([
-                'status'     => $request->status,
-                'updated_at' => now(),
-            ]);
+        DB::beginTransaction();
+        try {
+            DB::table('orders')
+                ->where('id', $id)
+                ->update([
+                    'status'     => $request->status,
+                    'updated_at' => now(),
+                ]);
+
+            if (in_array(strtolower($request->status), ['selesai', 'lunas'], true)) {
+                $this->awardPointsIfPaid((int) $id);
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return redirect()->back()->with('error', 'Gagal memperbarui status pesanan: ' . $e->getMessage());
+        }
 
         return redirect()->back()->with('success', 'Status pesanan berhasil diperbarui!');
+    }
+
+    /**
+     * Cairkan poin pesanan ke saldo customer hanya saat status pesanan lunas/selesai
+     */
+    protected function awardPointsIfPaid(int $orderId): void
+    {
+        if (!Schema::hasTable('orders') || !Schema::hasTable('users') || !Schema::hasColumn('users', 'points')) {
+            return;
+        }
+
+        $order = DB::table('orders')->where('id', $orderId)->lockForUpdate()->first();
+        if (!$order || empty($order->user_id)) {
+            return;
+        }
+
+        $statusLower = strtolower((string) ($order->status ?? ''));
+        if (!in_array($statusLower, ['selesai', 'lunas'], true)) {
+            return;
+        }
+
+        if (Schema::hasColumn('orders', 'points_awarded') && (int) ($order->points_awarded ?? 0) === 1) {
+            return;
+        }
+
+        $pointsToAdd = 0;
+        if (Schema::hasColumn('orders', 'points_earned')) {
+            $pointsToAdd = max(0, (int) ($order->points_earned ?? 0));
+        }
+
+        if ($pointsToAdd === 0 && Schema::hasTable('order_items')) {
+            $totalQty = (int) DB::table('order_items')->where('order_id', $orderId)->sum('quantity');
+            $loyaltySetting = Schema::hasTable('loyalty_settings')
+                ? DB::table('loyalty_settings')->orderByDesc('id')->first()
+                : null;
+            $pointsActive = $loyaltySetting ? (bool) ($loyaltySetting->is_points_active ?? true) : true;
+            $pointsPerItem = $loyaltySetting ? max(0, (int) ($loyaltySetting->points_per_item ?? 1)) : 1;
+            $pointsToAdd = $pointsActive ? ($totalQty * $pointsPerItem) : 0;
+        }
+
+        if ($pointsToAdd > 0) {
+            $customer = DB::table('users')->where('id', $order->user_id)->lockForUpdate()->first();
+            if ($customer) {
+                $newPoints = (int) ($customer->points ?? 0) + $pointsToAdd;
+                $userUpdate = ['points' => $newPoints];
+                if (Schema::hasColumn('users', 'updated_at')) {
+                    $userUpdate['updated_at'] = now();
+                }
+                DB::table('users')->where('id', $customer->id)->update($userUpdate);
+            }
+        }
+
+        if (Schema::hasColumn('orders', 'points_awarded')) {
+            DB::table('orders')->where('id', $orderId)->update([
+                'points_awarded' => 1,
+                'updated_at'     => now(),
+            ]);
+        }
     }
 }

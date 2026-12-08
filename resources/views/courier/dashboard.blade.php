@@ -58,6 +58,12 @@
             </div>
         @endif
 
+        @if(session('error'))
+            <div class="admin-alert-error">
+                {{ session('error') }}
+            </div>
+        @endif
+
         <!-- STATISTIK KURIR -->
         <div class="stats-grid">
             <div class="stat-card">
@@ -84,15 +90,68 @@
                     @php
                         $address = $order->shipping_address ?? 'Jl. Mawar No. 12, Mataram';
                         $timeLabel = !empty($order->created_at) ? date('H:i', strtotime($order->created_at)) : date('H:i');
+
+                        $customerName = trim((string) ($order->customer_name ?? 'Kak'));
+                        $paymentMethod = strtolower((string) ($order->payment_method ?? 'cod'));
+                        $paymentLabel = $paymentMethod === 'qris' ? 'QRIS' : 'COD';
+
+                        $hariIndo = [
+                            'Sunday'    => 'Minggu',
+                            'Monday'    => 'Senin',
+                            'Tuesday'   => 'Selasa',
+                            'Wednesday' => 'Rabu',
+                            'Thursday'  => 'Kamis',
+                            'Friday'    => 'Jumat',
+                            'Saturday'  => 'Sabtu',
+                        ];
+                        $orderDayKey = !empty($order->created_at) ? date('l', strtotime($order->created_at)) : date('l');
+                        $hariPengiriman = $hariIndo[$orderDayKey] ?? $orderDayKey;
+
+                        $itemsCollection = collect($order->items ?? []);
+                        $rincianLines = $itemsCollection->map(function ($item) {
+                            $name = $item->product_name ?? ($item->name ?? 'Menu');
+                            $qty = (int) ($item->quantity ?? ($item->qty ?? 1));
+                            $price = (int) ($item->price ?? 0);
+                            $lineTotal = $qty * $price;
+                            return $name . ' (' . $qty . 'x Rp' . number_format($price, 0, ',', '.') . ') = Rp' . number_format($lineTotal, 0, ',', '.');
+                        })->implode("\n");
+
+                        $totalFormatted = 'Rp' . number_format((int) ($order->total_price ?? 0), 0, ',', '.');
+                        $courierName = $order->courier_name ?? (Auth::user()->name ?? 'Kurir');
+
+                        $penutupPesan = $paymentMethod === 'qris'
+                            ? "Pembayaran menggunakan QRIS. Mohon konfirmasi bukti pembayaran saat pengantaran di hari {$hariPengiriman}. Terima kasih."
+                            : "Mohon siapkan uang pas sesuai total pembayaran saat pengantaran di hari {$hariPengiriman}. Terima kasih.";
+
+                        $waText = implode("\n", [
+                            "Halo kak {$customerName},",
+                            "Terima kasih telah memesan di Lumbi Uwuu. Pesanan Anda telah tercatat di sistem kami:",
+                            "Metode Pembayaran: {$paymentLabel}",
+                            "Rincian Menu:",
+                            $rincianLines !== '' ? $rincianLines : '-',
+                            "Total Pembayaran: {$totalFormatted}",
+                            "Hari Pengiriman: {$hariPengiriman}",
+                            "Alamat Pengiriman: {$address}",
+                            "Kurir Pengantar: {$courierName}",
+                            $penutupPesan,
+                        ]);
+
+                        $rawPhone = preg_replace('/[^0-9]/', '', (string) ($order->customer_phone ?? ($order->whatsapp_phone ?? ($order->no_hp ?? ''))));
+                        if (str_starts_with($rawPhone, '0')) {
+                            $rawPhone = '62' . substr($rawPhone, 1);
+                        }
+                        $waUrl = $rawPhone !== ''
+                            ? 'https://wa.me/' . $rawPhone . '?text=' . urlencode($waText)
+                            : 'https://wa.me/?text=' . urlencode($waText);
                     @endphp
                     <div class="courier-chat-card" data-order-chat="{{ $order->id }}">
                         <div class="courier-chat-header">
                             <h4 class="courier-chat-order-id">#ORD-{{ $order->id }} &bull; {{ $order->customer_name }}</h4>
                             <div class="courier-chat-badges">
-                                @if(isset($order->payment_method) && strtolower($order->payment_method) == 'cod')
+                                @if($paymentMethod === 'cod')
                                     <span class="payment-badge badge-cod">TAGIH COD</span>
                                 @else
-                                    <span class="payment-badge badge-paid">LUNAS</span>
+                                    <span class="payment-badge badge-paid">QRIS / LUNAS</span>
                                 @endif
 
                                 @if($order->status == 'dalam_pengiriman')
@@ -142,10 +201,8 @@
                             @endif
 
                             <div class="chat-bubble chat-bubble-outgoing">
-                                <div class="chat-bubble-label">Ringkasan Tagihan</div>
-                                <div>
-                                    Total Tagihan: <strong>Rp {{ number_format($order->total_price, 0, ',', '.') }}</strong>
-                                </div>
+                                <div class="chat-bubble-label">Template Chat WA ({{ $paymentLabel }})</div>
+                                <div style="white-space: pre-line;">{{ $waText }}</div>
                                 <div class="chat-bubble-footer">
                                     <span>{{ $order->status == 'dalam_pengiriman' ? 'Sedang Diantar' : 'Siap Antar' }}</span>
                                 </div>
@@ -161,8 +218,15 @@
 
                         <div class="courier-chat-actions">
                             <div class="courier-left-actions">
+                                <a href="{{ $waUrl }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn-submit-small btn-online courier-action-btn">
+                                    Chat WA Customer
+                                </a>
                                 <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($address) }}"
                                    target="_blank"
+                                   rel="noopener noreferrer"
                                    class="btn-maps courier-action-btn">
                                     Buka Petunjuk Maps
                                 </a>

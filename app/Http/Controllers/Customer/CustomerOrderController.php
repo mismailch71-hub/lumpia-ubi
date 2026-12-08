@@ -43,8 +43,13 @@ class CustomerOrderController extends Controller
             ];
         }
 
-        $activeVouchers = Schema::hasTable('vouchers')
-            ? DB::table('vouchers')->where('is_active', 1)->orderBy('code')->get()
+        // Hanya voucher hasil tukar poin customer yang masih aktif (is_used = 0)
+        $activeVouchers = Schema::hasTable('user_vouchers')
+            ? DB::table('user_vouchers')
+                ->where('user_id', Auth::id())
+                ->where('is_used', 0)
+                ->orderByDesc('id')
+                ->get()
             : collect();
 
         return view('customer.catalog', compact(
@@ -54,6 +59,98 @@ class CustomerOrderController extends Controller
             'loyaltySetting',
             'activeVouchers'
         ));
+    }
+
+    /**
+     * Tampilkan Halaman Tukar Poin & Daftar Voucher Customer (Aktif & Tidak Aktif)
+     */
+    public function vouchers()
+    {
+        $user = Auth::user();
+
+        $availableVouchers = Schema::hasTable('vouchers')
+            ? DB::table('vouchers')->where('is_active', 1)->orderBy('code')->get()
+            : collect();
+
+        $myVouchers = Schema::hasTable('user_vouchers')
+            ? DB::table('user_vouchers')
+                ->where('user_id', $user->id)
+                ->orderBy('is_used')
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
+        return view('customer.vouchers', compact('user', 'availableVouchers', 'myVouchers'));
+    }
+
+    /**
+     * Tukar Poin Customer Menjadi Voucher Sekali Pakai
+     */
+    public function redeemVoucher(Request $request, $id)
+    {
+        if (!Schema::hasTable('vouchers') || !Schema::hasTable('user_vouchers')) {
+            return back()->with('error', 'Fitur voucher belum siap. Jalankan migrasi terlebih dahulu.');
+        }
+
+        $voucher = DB::table('vouchers')->where('id', $id)->where('is_active', 1)->first();
+        if (!$voucher) {
+            return back()->with('error', 'Voucher tidak ditemukan atau sedang tidak aktif.');
+        }
+
+        $pointsCost = Schema::hasColumn('vouchers', 'points_cost')
+            ? max(1, (int) ($voucher->points_cost ?? 10))
+            : 10;
+
+        $alreadyUnused = DB::table('user_vouchers')
+            ->where('user_id', Auth::id())
+            ->where('code', $voucher->code)
+            ->where('is_used', 0)
+            ->exists();
+
+        if ($alreadyUnused) {
+            return back()->with('error', "Kamu masih memiliki voucher {$voucher->code} yang aktif. Pakai dulu saat pembayaran sebelum menukar lagi.");
+        }
+
+        DB::beginTransaction();
+        try {
+            $user = DB::table('users')->where('id', Auth::id())->lockForUpdate()->first();
+            $currentPoints = (int) ($user->points ?? 0);
+
+            if ($currentPoints < $pointsCost) {
+                $kurang = $pointsCost - $currentPoints;
+                DB::rollBack();
+                return back()->with('error', "Poin tidak cukup! Saldo kamu {$currentPoints} poin, butuh {$pointsCost} poin untuk menukar voucher {$voucher->code} (kurang {$kurang} poin).");
+            }
+
+            DB::table('users')->where('id', $user->id)->update([
+                'points'     => $currentPoints - $pointsCost,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('user_vouchers')->insert([
+                'user_id'          => $user->id,
+                'voucher_id'       => $voucher->id,
+                'code'             => $voucher->code,
+                'discount_type'    => $voucher->discount_type,
+                'discount_value'   => (int) $voucher->discount_value,
+                'min_order_amount' => (int) ($voucher->min_order_amount ?? 0),
+                'max_discount'     => $voucher->max_discount ?? null,
+                'points_spent'     => $pointsCost,
+                'is_used'          => 0,
+                'used_at'          => null,
+                'used_order_id'    => null,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menukar poin: ' . $e->getMessage());
+        }
+
+        return redirect()->route('customer.vouchers.index')
+            ->with('success', "Berhasil menukar {$pointsCost} poin menjadi voucher {$voucher->code} (Aktif, 1x pakai saat pembayaran).");
     }
 
     /**
@@ -262,43 +359,51 @@ class CustomerOrderController extends Controller
 
             $voucherDiscount = 0;
             $appliedVoucherCode = null;
+            $claimedVoucherId = null;
 
-            if ($voucherCodeInput !== '' && Schema::hasTable('vouchers')) {
-                $voucher = DB::table('vouchers')
-                    ->where('code', $voucherCodeInput)
-                    ->where('is_active', 1)
-                    ->first();
+            if ($voucherCodeInput !== '') {
+                $userVoucher = Schema::hasTable('user_vouchers')
+                    ? DB::table('user_vouchers')
+                        ->where('user_id', Auth::id())
+                        ->where('code', $voucherCodeInput)
+                        ->where('is_used', 0)
+                        ->lockForUpdate()
+                        ->first()
+                    : null;
 
-                if (!$voucher) {
+                if (!$userVoucher) {
                     DB::rollBack();
                     return back()->withErrors([
-                        'voucher_code' => 'Kode voucher tidak ditemukan atau sudah tidak aktif.'
+                        'voucher_code' => 'Voucher belum ditukarkan, sudah terpakai, atau tidak aktif.'
                     ])->withInput();
                 }
 
-                if ($subtotal < (int) ($voucher->min_order_amount ?? 0)) {
+                if ($subtotal < (int) ($userVoucher->min_order_amount ?? 0)) {
                     DB::rollBack();
                     return back()->withErrors([
-                        'voucher_code' => 'Minimal belanja untuk voucher ini adalah Rp ' . number_format((int) $voucher->min_order_amount, 0, ',', '.') . '.'
+                        'voucher_code' => 'Minimal belanja untuk voucher ini adalah Rp ' . number_format((int) $userVoucher->min_order_amount, 0, ',', '.') . '.'
                     ])->withInput();
                 }
 
                 $remainingAfterPoints = max(0, $grossTotal - $pointsDiscount);
 
-                if ($voucher->discount_type === 'percent') {
-                    $voucherDiscount = (int) floor(($subtotal * (int) $voucher->discount_value) / 100);
-                    if (!empty($voucher->max_discount)) {
-                        $voucherDiscount = min($voucherDiscount, (int) $voucher->max_discount);
+                if ($userVoucher->discount_type === 'percent') {
+                    $voucherDiscount = (int) floor(($subtotal * (int) $userVoucher->discount_value) / 100);
+                    if (!empty($userVoucher->max_discount)) {
+                        $voucherDiscount = min($voucherDiscount, (int) $userVoucher->max_discount);
                     }
                 } else {
-                    $voucherDiscount = (int) $voucher->discount_value;
+                    $voucherDiscount = (int) $userVoucher->discount_value;
                 }
 
                 $voucherDiscount = min($voucherDiscount, $remainingAfterPoints);
-                $appliedVoucherCode = $voucher->code;
+                $appliedVoucherCode = $userVoucher->code;
+                $claimedVoucherId = $userVoucher->id;
             }
 
             $totalPrice = max(0, $grossTotal - $pointsDiscount - $voucherDiscount);
+
+            // Poin baru akan masuk saat status pesanan lunas/selesai, bukan saat memesan
             $earnedPoints = $pointsActive ? ($totalQty * $pointsPerItem) : 0;
 
             $extraNotes = [];
@@ -307,6 +412,9 @@ class CustomerOrderController extends Controller
             }
             if ($appliedVoucherCode) {
                 $extraNotes[] = "Voucher {$appliedVoucherCode} (-Rp " . number_format($voucherDiscount, 0, ',', '.') . ')';
+            }
+            if ($earnedPoints > 0) {
+                $extraNotes[] = "Potensi +{$earnedPoints} Poin (masuk saat lunas)";
             }
             $promoSummaryText = count($extraNotes) ? ' [' . implode(' | ', $extraNotes) . ']' : '';
             $notesCombined = '[' . implode(', ', $variantSummary) . '] (WA: ' . $whatsappPhone . ')' . $promoSummaryText . ' ' . ($request->notes ?? '');
@@ -338,8 +446,22 @@ class CustomerOrderController extends Controller
             if (Schema::hasColumn('orders', 'points_earned')) {
                 $orderInsertData['points_earned'] = $earnedPoints;
             }
+            if (Schema::hasColumn('orders', 'points_awarded')) {
+                $orderInsertData['points_awarded'] = 0;
+            }
 
             $orderId = DB::table('orders')->insertGetId($orderInsertData);
+
+            if ($claimedVoucherId && Schema::hasTable('user_vouchers')) {
+                DB::table('user_vouchers')
+                    ->where('id', $claimedVoucherId)
+                    ->update([
+                        'is_used'       => 1,
+                        'used_at'       => now(),
+                        'used_order_id' => $orderId,
+                        'updated_at'    => now(),
+                    ]);
+            }
 
             foreach ($items as $item) {
                 $productId = (int) ($item['id'] ?? 0);
@@ -366,18 +488,20 @@ class CustomerOrderController extends Controller
                 }
             }
 
-            if ($user && Schema::hasColumn('users', 'points')) {
-                $newPointsBalance = max(0, $availablePoints - $pointsUsed) + $earnedPoints;
-                $userUpdate = ['points' => $newPointsBalance];
-
+            if ($user) {
+                $userUpdate = [];
+                if (Schema::hasColumn('users', 'points') && $pointsUsed > 0) {
+                    $userUpdate['points'] = max(0, $availablePoints - $pointsUsed);
+                }
                 if (Schema::hasColumn('users', 'no_hp') && empty($user->no_hp) && $whatsappPhone !== '') {
                     $userUpdate['no_hp'] = $whatsappPhone;
                 }
-                if (Schema::hasColumn('users', 'updated_at')) {
-                    $userUpdate['updated_at'] = now();
+                if (!empty($userUpdate)) {
+                    if (Schema::hasColumn('users', 'updated_at')) {
+                        $userUpdate['updated_at'] = now();
+                    }
+                    DB::table('users')->where('id', $user->id)->update($userUpdate);
                 }
-
-                DB::table('users')->where('id', $user->id)->update($userUpdate);
             }
 
             DB::commit();
@@ -389,8 +513,8 @@ class CustomerOrderController extends Controller
         }
 
         $successMessage = ($request->payment_method === 'qris')
-            ? 'Pesanan berhasil dibuat! Stok diperbarui dan pembayaran QRIS sedang diverifikasi oleh Admin.'
-            : 'Pesanan COD berhasil dibuat! Stok diperbarui dan pesanan sedang diproses.';
+            ? 'Pesanan berhasil dibuat! Pembayaran QRIS sedang diverifikasi; poin baru akan masuk setelah pesanan lunas/selesai.'
+            : 'Pesanan COD berhasil dibuat! Pesanan sedang diproses dan poin baru akan masuk setelah pesanan lunas/selesai.';
 
         return redirect()->route('customer.orders.index')->with('success', $successMessage);
     }

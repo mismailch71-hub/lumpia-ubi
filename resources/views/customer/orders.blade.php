@@ -29,10 +29,13 @@
                 <span class="admin-brand-text">Lumbi Uwuu Store</span>
             </div>
             <ul class="sidebar-menu">
-                <li><a href="{{ route('customer.orders.index') }}" class="active">Pesanan</a></li>
-                <li><a href="{{ route('customer.catalog') }}">Katalog</a></li>
+                <li><a href="{{ route('customer.orders.index') }}" class="{{ request()->routeIs('customer.orders.*') ? 'active' : '' }}">Pesanan</a></li>
+                <li><a href="{{ route('customer.catalog') }}" class="{{ request()->routeIs('customer.catalog') ? 'active' : '' }}">Katalog</a></li>
+                <li><a href="{{ route('customer.vouchers.index') }}" class="{{ request()->routeIs('customer.vouchers.*') ? 'active' : '' }}">Voucher</a></li>
                 <li>
-                    <a href="{{ \Illuminate\Support\Facades\Route::has('customer.profile') ? route('customer.profile') : '#profil-section' }}" onclick="openProfileModalIfNeeded(event)">
+                    <a href="{{ \Illuminate\Support\Facades\Route::has('customer.profile') ? route('customer.profile') : '#profil-section' }}"
+                       class="{{ request()->routeIs('customer.profile') ? 'active' : '' }}"
+                       onclick="openProfileModalIfNeeded(event)">
                         Profil
                     </a>
                 </li>

@@ -142,3 +142,51 @@ function initAdminReportsFeatures() {
 }
 
 document.addEventListener('DOMContentLoaded', initAdminReportsFeatures);
+
+function syncVoucherDiscountFields() {
+    const typeSelect = document.getElementById('discountType');
+    const maxDiscountInput = document.getElementById('maxDiscount');
+    const valueInput = document.getElementById('discountValue');
+
+    if (!typeSelect || !maxDiscountInput) return;
+
+    if (typeSelect.value === 'percent') {
+        maxDiscountInput.disabled = false;
+        if (valueInput) {
+            valueInput.max = '100';
+            valueInput.placeholder = 'Contoh: 10 (maks 100%)';
+        }
+    } else {
+        maxDiscountInput.disabled = true;
+        maxDiscountInput.value = '';
+        if (valueInput) {
+            valueInput.removeAttribute('max');
+            valueInput.placeholder = 'Contoh: 5000';
+        }
+    }
+}
+
+function initAdminPromoVoucherFeatures() {
+    const typeSelect = document.getElementById('discountType');
+    if (typeSelect) {
+        syncVoucherDiscountFields();
+        typeSelect.addEventListener('change', syncVoucherDiscountFields);
+    }
+
+    const codeInput = document.getElementById('voucherCode');
+    if (codeInput) {
+        codeInput.addEventListener('input', function () {
+            this.value = this.value.toUpperCase();
+        });
+    }
+
+    document.querySelectorAll('form.js-confirm-delete-voucher').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (!window.confirm('Hapus voucher ini?')) {
+                event.preventDefault();
+            }
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', initAdminPromoVoucherFeatures);

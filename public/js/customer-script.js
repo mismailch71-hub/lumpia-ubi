@@ -683,3 +683,99 @@ function toggleReviewBox(orderId) {
         }
     }
 }
+
+function formatRupiahCheckout(num) {
+    const safeNum = Math.max(0, Math.round(Number(num) || 0));
+    return 'Rp ' + safeNum.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function recalculateCheckoutSummary(cartItems, shippingCost, userBalancePoints, rupiahPerPoint, pointsPerItem) {
+    const balance = Math.max(0, parseInt(userBalancePoints || 0, 10));
+    const rate = Math.max(1, parseInt(rupiahPerPoint || 1, 10));
+    const perItem = Math.max(0, parseInt(pointsPerItem || 1, 10));
+    const ongkir = Math.max(0, parseInt(shippingCost || 0, 10));
+
+    let subtotal = 0;
+    let totalQty = 0;
+    (cartItems || []).forEach(function (item) {
+        const qty = Math.max(1, parseInt(item.qty || 1, 10));
+        const price = Math.max(0, parseInt(item.price || 0, 10));
+        subtotal += qty * price;
+        totalQty += qty;
+    });
+
+    const grossTotal = subtotal + ongkir;
+
+    const pointsInput = document.getElementById('redeemPointsInput');
+    let requestedPoints = pointsInput ? Math.max(0, parseInt(pointsInput.value || 0, 10)) : 0;
+    const maxPointsByOrder = Math.floor(grossTotal / rate);
+    const pointsUsed = Math.min(requestedPoints, balance, maxPointsByOrder);
+
+    if (pointsInput && String(pointsUsed) !== String(requestedPoints) && requestedPoints > 0) {
+        pointsInput.value = String(pointsUsed);
+    }
+
+    const pointsDiscount = pointsUsed * rate;
+    const afterPoints = Math.max(0, grossTotal - pointsDiscount);
+
+    let voucherDiscount = 0;
+    const voucherSelect = document.getElementById('voucherCodeSelect');
+    if (voucherSelect && voucherSelect.value) {
+        const selectedOpt = voucherSelect.options[voucherSelect.selectedIndex];
+        const vType = selectedOpt ? (selectedOpt.getAttribute('data-type') || '') : '';
+        const vVal = selectedOpt ? parseInt(selectedOpt.getAttribute('data-value') || '0', 10) : 0;
+        const vMin = selectedOpt ? parseInt(selectedOpt.getAttribute('data-min') || '0', 10) : 0;
+        const vMaxAttr = selectedOpt ? selectedOpt.getAttribute('data-max') : '';
+        const vMax = vMaxAttr !== null && vMaxAttr !== '' ? parseInt(vMaxAttr, 10) : null;
+
+        if (subtotal >= vMin && vVal > 0) {
+            if (vType === 'percent') {
+                voucherDiscount = Math.floor((subtotal * vVal) / 100);
+                if (vMax !== null && !Number.isNaN(vMax)) {
+                    voucherDiscount = Math.min(voucherDiscount, vMax);
+                }
+            } else {
+                voucherDiscount = vVal;
+            }
+            voucherDiscount = Math.min(voucherDiscount, afterPoints);
+        }
+    }
+
+    const grandTotal = Math.max(0, grossTotal - pointsDiscount - voucherDiscount);
+    const earnedPoints = totalQty * perItem;
+
+    const elSubtotal = document.getElementById('summarySubtotal');
+    const elShipping = document.getElementById('summaryShipping');
+    const elPointsDisc = document.getElementById('summaryPointsDiscount');
+    const elVoucherDisc = document.getElementById('summaryVoucherDiscount');
+    const elEarned = document.getElementById('summaryEarnedPoints');
+    const elGrandTotal = document.getElementById('summaryGrandTotal');
+
+    if (elSubtotal) elSubtotal.textContent = formatRupiahCheckout(subtotal);
+    if (elShipping) elShipping.textContent = formatRupiahCheckout(ongkir);
+    if (elPointsDisc) elPointsDisc.textContent = '-' + formatRupiahCheckout(pointsDiscount);
+    if (elVoucherDisc) elVoucherDisc.textContent = '-' + formatRupiahCheckout(voucherDiscount);
+    if (elEarned) elEarned.textContent = '+' + earnedPoints + ' Poin';
+    if (elGrandTotal) elGrandTotal.textContent = formatRupiahCheckout(grandTotal);
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const pointsInput = document.getElementById('redeemPointsInput');
+    const voucherSelect = document.getElementById('voucherCodeSelect');
+    const triggerRecalc = function () {
+        const currentCart = window.lumbiCartItems || [];
+        const currentShipping = parseInt((document.getElementById('shippingCostInput') || {}).value || '0', 10);
+        const userPts = parseInt((window.lumbiUserPoints ?? 0), 10);
+        const rate = parseInt((window.lumbiRupiahPerPoint ?? 1), 10);
+        const perItem = parseInt((window.lumbiPointsPerItem ?? 1), 10);
+        recalculateCheckoutSummary(currentCart, currentShipping, userPts, rate, perItem);
+    };
+
+    if (pointsInput) {
+        pointsInput.addEventListener('input', triggerRecalc);
+        pointsInput.addEventListener('change', triggerRecalc);
+    }
+    if (voucherSelect) {
+        voucherSelect.addEventListener('change', triggerRecalc);
+    }
+});
