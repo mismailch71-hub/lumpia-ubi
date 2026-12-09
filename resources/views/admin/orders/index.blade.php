@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelola Pesanan - Lumpia Ubi Admin</title>
     <link rel="stylesheet" href="{{ asset('css/admin-style.css') }}?v={{ time() }}">
-    <link rel="stylesheet" href="{{ asset('css/admin-orders.css') }}?v={{ time() }}">
 </head>
 <body class="admin-body">
 
@@ -52,7 +51,7 @@
         @endif
 
         @if(session('error'))
-            <div class="alert-danger" style="background: #fee2e2; color: #b91c1c; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #fecaca;">
+            <div class="admin-alert-error">
                 {{ session('error') }}
             </div>
         @endif
@@ -64,10 +63,10 @@
 
                 <form action="{{ route('admin.orders.index') }}" method="GET" class="orders-filter-form">
                     <input type="text"
-                            name="search"
-                            class="orders-search-input"
-                            placeholder="Cari customer / ID..."
-                            value="{{ request('search') }}">
+                           name="search"
+                           class="orders-search-input"
+                           placeholder="Cari customer / ID..."
+                           value="{{ request('search') }}">
 
                     <select name="status" class="orders-status-select" onchange="this.form.submit()">
                         <option value="">-- Semua Status --</option>
@@ -93,11 +92,11 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th style="width: 14%;">ID Order</th>
-                            <th style="width: 26%;">Customer &amp; Alamat</th>
+                            <th style="width: 13%;">ID Order</th>
+                            <th style="width: 25%;">Customer &amp; Alamat</th>
                             <th style="width: 20%;">Total &amp; Bukti Bayar</th>
-                            <th style="width: 15%;">Status</th>
-                            <th style="width: 25%;">Verifikasi / Penugasan Kurir</th>
+                            <th style="width: 14%;">Status</th>
+                            <th style="width: 28%;">Verifikasi / Penugasan Kurir</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -105,45 +104,41 @@
                             <tr>
                                 <td>
                                     <strong>#ORD-{{ $order->id }}</strong><br>
-                                    <button type="button" class="btn-detail-small" onclick="openModal('modal-{{ $order->id }}')">Detail</button>
+                                    <button type="button" class="btn-action-small" onclick="openModal('modal-{{ $order->id }}')">Detail</button>
                                 </td>
                                 <td>
                                     <strong>{{ $order->customer_name }}</strong><br>
-                                    <span class="address-text">{{ $order->shipping_address }}</span>
+                                    <span class="admin-wa-subtext">{{ $order->shipping_address }}</span>
                                 </td>
                                 <td>
                                     <strong>Rp {{ number_format($order->total_price, 0, ',', '.') }}</strong><br>
                                     @if(strtolower($order->payment_method) == 'qris')
-                                        <span style="display: inline-block; margin-top: 4px; background: #f3e8ff; color: #6b21a8; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: bold;">
-                                            QRIS
-                                        </span>
+                                        <span class="admin-pay-badge admin-pay-qris">QRIS</span>
                                         @if(!empty($order->payment_proof))
-                                            <div style="margin-top: 6px; display: flex; align-items: center; gap: 8px;">
+                                            <div class="admin-proof-row">
                                                 <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" title="Klik untuk perbesar bukti QRIS">
-                                                    <img src="{{ asset('storage/' . $order->payment_proof) }}" 
-                                                         alt="Bukti QRIS" 
-                                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1;">
+                                                    <img src="{{ asset('storage/' . $order->payment_proof) }}"
+                                                         alt="Bukti QRIS"
+                                                         class="admin-proof-thumb">
                                                 </a>
-                                                <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" style="font-size: 11px; color: #2563eb; font-weight: 600; text-decoration: underline;">
+                                                <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" class="admin-proof-link">
                                                     Lihat Bukti
                                                 </a>
                                             </div>
                                         @else
-                                            <div style="font-size: 11px; color: #dc2626; margin-top: 4px;">Tanpa bukti</div>
+                                            <div class="admin-proof-missing">Tanpa bukti</div>
                                         @endif
                                     @else
-                                        <span style="display: inline-block; margin-top: 4px; background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: bold;">
-                                            COD
-                                        </span>
+                                        <span class="admin-pay-badge admin-pay-cod">COD</span>
                                     @endif
                                 </td>
                                 <td>
                                     @if($order->status == 'menunggu_verifikasi')
-                                        <span class="badge-order" style="background: #fef3c7; color: #b45309;">Cek Bukti QRIS</span>
+                                        <span class="badge-order badge-verify-qris">Cek Bukti QRIS</span>
                                     @elseif($order->status == 'pending')
                                         <span class="badge-order badge-pending">Menunggu Konfirmasi</span>
                                     @elseif($order->status == 'diproses')
-                                        <span class="badge-order" style="background: #e0f2fe; color: #0369a1;">Diproses</span>
+                                        <span class="badge-order badge-diproses-info">Diproses</span>
                                     @elseif($order->status == 'dalam_pengiriman')
                                         <span class="badge-order badge-process">Dalam Pengiriman</span>
                                     @elseif($order->status == 'selesai')
@@ -153,34 +148,28 @@
                                     @elseif($order->status == 'dibatalkan')
                                         <span class="badge-order badge-canceled">Dibatalkan</span>
                                     @else
-                                        <span class="badge-order" style="background: #f1f5f9; color: #475569;">{{ ucfirst($order->status) }}</span>
+                                        <span class="badge-order badge-default-status">{{ ucfirst($order->status) }}</span>
                                     @endif
                                 </td>
                                 <td>
                                     @if($order->status == 'menunggu_verifikasi')
-                                        <!-- TOMBOL KONFIRMASI / TOLAK BUKTI QRIS -->
-                                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                            <form action="{{ route('admin.orders.verify', $order->id) }}" method="POST" style="flex: 1;" onsubmit="return confirm('Yakin saldo QRIS Rp {{ number_format($order->total_price, 0, ',', '.') }} sudah masuk dan bukti valid?')">
+                                        <div class="admin-action-group">
+                                            <form action="{{ route('admin.orders.verify', $order->id) }}" method="POST" onsubmit="return confirm('Yakin saldo QRIS Rp {{ number_format($order->total_price, 0, ',', '.') }} sudah masuk dan bukti valid?')">
                                                 @csrf
-                                                <button type="submit" style="background: #16a34a; color: #ffffff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; width: 100%;">
-                                                    Valid / Lunas
-                                                </button>
+                                                <button type="submit" class="btn-verify-valid">Valid / Lunas</button>
                                             </form>
 
-                                            <form action="{{ route('admin.orders.reject', $order->id) }}" method="POST" style="flex: 1;" onsubmit="return confirm('Tolak pesanan ini karena bukti pembayaran tidak valid/palsu?')">
+                                            <form action="{{ route('admin.orders.reject', $order->id) }}" method="POST" onsubmit="return confirm('Tolak pesanan ini karena bukti pembayaran tidak valid/palsu?')">
                                                 @csrf
-                                                <button type="submit" style="background: #dc2626; color: #ffffff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; width: 100%;">
-                                                    Tolak
-                                                </button>
+                                                <button type="submit" class="btn-verify-reject">Tolak</button>
                                             </form>
                                         </div>
                                     @elseif(in_array($order->status, ['ditolak', 'dibatalkan']))
-                                        <span style="font-size: 12px; color: #94a3b8; font-style: italic;">Pesanan dihentikan</span>
+                                        <span class="admin-rejected-label">Pesanan dihentikan</span>
                                     @else
-                                        <!-- FORM TUNGGAL: ASSIGN KURIR -->
-                                        <form action="{{ route('admin.orders.assign-kurir', $order->id) }}" method="POST" class="flex-form">
+                                        <form action="{{ route('admin.orders.assign-kurir', $order->id) }}" method="POST" class="admin-assign-form">
                                             @csrf
-                                            <select name="courier_id" class="form-select" style="width: 100%;" required>
+                                            <select name="courier_id" class="admin-assign-select" required>
                                                 <option value="">-- Pilih Kurir --</option>
                                                 @foreach($couriers as $courier)
                                                     @php
@@ -191,7 +180,7 @@
                                                     </option>
                                                 @endforeach
                                             </select>
-                                            <button type="submit" class="btn-submit-small">
+                                            <button type="submit" class="btn-submit-small admin-assign-btn">
                                                 {{ $order->courier_id ? 'Ubah' : 'Tugaskan' }}
                                             </button>
                                         </form>
@@ -200,7 +189,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="empty-row">Belum ada pesanan transaksi masuk.</td>
+                                <td colspan="5" class="admin-table-empty">Belum ada pesanan transaksi masuk.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -218,27 +207,26 @@
                     <button type="button" class="btn-close-modal" onclick="closeModal('modal-{{ $order->id }}')" aria-label="Tutup">&times;</button>
                 </div>
                 <div class="modal-body">
-                    <p style="margin-bottom: 6px;"><strong>Customer:</strong> {{ $order->customer_name }} ({{ $order->customer_email }})</p>
-                    <p style="margin-bottom: 6px;"><strong>Alamat Pengiriman:</strong> {{ $order->shipping_address }}</p>
-                    <p style="margin-bottom: 6px;"><strong>Metode Bayar:</strong> {{ strtoupper($order->payment_method ?? 'COD') }}</p>
-                    <p style="margin-bottom: 12px;"><strong>Kurir Pengantar:</strong> {{ $order->courier_name ?? 'Belum Ditugaskan' }}</p>
+                    <p><strong>Customer:</strong> {{ $order->customer_name }} ({{ $order->customer_email }})</p>
+                    <p><strong>Alamat Pengiriman:</strong> {{ $order->shipping_address }}</p>
+                    <p><strong>Metode Bayar:</strong> {{ strtoupper($order->payment_method ?? 'COD') }}</p>
+                    <p><strong>Kurir Pengantar:</strong> {{ $order->courier_name ?? 'Belum Ditugaskan' }}</p>
 
-                    <!-- PREVIEW BUKTI PEMBAYARAN DI DALAM MODAL -->
                     @if(strtolower($order->payment_method) == 'qris' && !empty($order->payment_proof))
-                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 14px; text-align: center;">
-                            <div style="font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 8px;">Bukti Pembayaran QRIS Customer:</div>
+                        <div class="product-image-preview-wrap">
+                            <div class="admin-wa-subtext"><strong>Bukti Pembayaran QRIS Customer:</strong></div>
                             <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank">
-                                <img src="{{ asset('storage/' . $order->payment_proof) }}" alt="Bukti Pembayaran" style="max-width: 100%; max-height: 240px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                                <img src="{{ asset('storage/' . $order->payment_proof) }}" alt="Bukti Pembayaran" class="product-image-preview">
                             </a>
-                            <div style="margin-top: 8px;">
-                                <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" style="font-size: 12px; color: #2563eb; font-weight: 600; text-decoration: underline;">
+                            <div>
+                                <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" class="admin-proof-link">
                                     Buka Ukuran Penuh di Tab Baru
                                 </a>
                             </div>
                         </div>
                     @endif
-                    
-                    <h4 style="margin-top: 14px; margin-bottom: 8px; color: #1e293b; font-size: 14px;">Produk yang Dipesan:</h4>
+
+                    <h4>Produk yang Dipesan:</h4>
                     <table class="item-list-table">
                         <thead>
                             <tr>
@@ -256,14 +244,14 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="3" style="text-align:center; color:#94a3b8;">Tidak ada rincian item.</td>
+                                    <td colspan="3" class="admin-table-empty">Tidak ada rincian item.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
-                    
-                    <div style="text-align: right; font-size: 14px; margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 10px;">
-                        <strong>Total Pembayaran: <span style="color: #7e22ce;">Rp {{ number_format($order->total_price, 0, ',', '.') }}</span></strong>
+
+                    <div class="modal-footer-actions">
+                        <strong>Total Pembayaran: Rp {{ number_format($order->total_price, 0, ',', '.') }}</strong>
                     </div>
                 </div>
             </div>
