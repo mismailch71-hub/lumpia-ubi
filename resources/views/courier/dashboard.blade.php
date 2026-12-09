@@ -89,23 +89,13 @@
                 @forelse($myDeliveries as $order)
                     @php
                         $address = $order->shipping_address ?? 'Jl. Mawar No. 12, Mataram';
-                        $timeLabel = !empty($order->created_at) ? date('H:i', strtotime($order->created_at)) : date('H:i');
-
                         $customerName = trim((string) ($order->customer_name ?? 'Kak'));
+                        $customerPhone = $order->customer_phone ?? ($order->whatsapp_phone ?? ($order->no_hp ?? ''));
                         $paymentMethod = strtolower((string) ($order->payment_method ?? 'cod'));
                         $paymentLabel = $paymentMethod === 'qris' ? 'QRIS' : 'COD';
 
-                        $hariIndo = [
-                            'Sunday'    => 'Minggu',
-                            'Monday'    => 'Senin',
-                            'Tuesday'   => 'Selasa',
-                            'Wednesday' => 'Rabu',
-                            'Thursday'  => 'Kamis',
-                            'Friday'    => 'Jumat',
-                            'Saturday'  => 'Sabtu',
-                        ];
-                        $orderDayKey = !empty($order->created_at) ? date('l', strtotime($order->created_at)) : date('l');
-                        $hariPengiriman = $hariIndo[$orderDayKey] ?? $orderDayKey;
+                        $hariPengiriman = 'Senin';
+                        $jamPengiriman = '13.00 - 18.00';
 
                         $itemsCollection = collect($order->items ?? []);
                         $rincianLines = $itemsCollection->map(function ($item) {
@@ -117,11 +107,10 @@
                         })->implode("\n");
 
                         $totalFormatted = 'Rp' . number_format((int) ($order->total_price ?? 0), 0, ',', '.');
-                        $courierName = $order->courier_name ?? (Auth::user()->name ?? 'Kurir');
 
                         $penutupPesan = $paymentMethod === 'qris'
-                            ? "Pembayaran menggunakan QRIS. Mohon konfirmasi bukti pembayaran saat pengantaran di hari {$hariPengiriman}. Terima kasih."
-                            : "Mohon siapkan uang pas sesuai total pembayaran saat pengantaran di hari {$hariPengiriman}. Terima kasih.";
+                            ? "Pembayaran menggunakan QRIS. Mohon konfirmasi bukti pembayaran saat pengantaran di hari {$hariPengiriman} jam {$jamPengiriman}. Terima kasih."
+                            : "Mohon siapkan uang pas sesuai total pembayaran saat pengantaran di hari {$hariPengiriman} jam {$jamPengiriman}. Terima kasih.";
 
                         $waText = implode("\n", [
                             "Halo kak {$customerName},",
@@ -130,13 +119,12 @@
                             "Rincian Menu:",
                             $rincianLines !== '' ? $rincianLines : '-',
                             "Total Pembayaran: {$totalFormatted}",
-                            "Hari Pengiriman: {$hariPengiriman}",
+                            "Hari Pengiriman: {$hariPengiriman} ({$jamPengiriman})",
                             "Alamat Pengiriman: {$address}",
-                            "Kurir Pengantar: {$courierName}",
                             $penutupPesan,
                         ]);
 
-                        $rawPhone = preg_replace('/[^0-9]/', '', (string) ($order->customer_phone ?? ($order->whatsapp_phone ?? ($order->no_hp ?? ''))));
+                        $rawPhone = preg_replace('/[^0-9]/', '', (string) $customerPhone);
                         if (str_starts_with($rawPhone, '0')) {
                             $rawPhone = '62' . substr($rawPhone, 1);
                         }
@@ -146,12 +134,12 @@
                     @endphp
                     <div class="courier-chat-card" data-order-chat="{{ $order->id }}">
                         <div class="courier-chat-header">
-                            <h4 class="courier-chat-order-id">#ORD-{{ $order->id }} &bull; {{ $order->customer_name }}</h4>
+                            <h4 class="courier-chat-order-id">#ORD-{{ $order->id }} &bull; {{ $customerName }}</h4>
                             <div class="courier-chat-badges">
                                 @if($paymentMethod === 'cod')
                                     <span class="payment-badge badge-cod">TAGIH COD</span>
                                 @else
-                                    <span class="payment-badge badge-paid">QRIS / LUNAS</span>
+                                    <span class="payment-badge badge-paid">LUNAS</span>
                                 @endif
 
                                 @if($order->status == 'dalam_pengiriman')
@@ -162,59 +150,54 @@
                             </div>
                         </div>
 
-                        <div class="courier-chat-thread" id="chatThread-{{ $order->id }}">
-                            <div class="chat-bubble chat-bubble-incoming">
-                                <div class="chat-bubble-label">Alamat Tujuan</div>
-                                <div>{{ $address }}</div>
-                                @if(!empty($order->customer_phone))
-                                    <div class="chat-bubble-contact">
-                                        <strong>Kontak:</strong> {{ $order->customer_phone }}
-                                    </div>
+                        <div style="padding: 16px 20px; background: #fff;">
+                            <div style="margin-bottom: 8px; color: #374151;">
+                                <strong>Customer:</strong> {{ $customerName }}
+                                @if(!empty($customerPhone))
+                                    &bull; <strong>Kontak WA:</strong> {{ $customerPhone }}
                                 @endif
-                                <div class="chat-bubble-footer">
-                                    <span>{{ $timeLabel }}</span>
-                                </div>
+                            </div>
+
+                            <div style="margin-bottom: 8px; color: #374151;">
+                                <strong>Jadwal Pengiriman:</strong> Hari {{ $hariPengiriman }}, Jam {{ $jamPengiriman }}
+                            </div>
+
+                            <div style="margin-bottom: 10px; color: #374151;">
+                                <strong>Alamat Tujuan:</strong> {{ $address }}
                             </div>
 
                             @if(!empty($order->notes))
-                                <div class="chat-bubble chat-bubble-incoming">
-                                    <div class="chat-bubble-label">Catatan Pesanan</div>
-                                    <div>{{ $order->notes }}</div>
-                                    <div class="chat-bubble-footer">
-                                        <span>{{ $timeLabel }}</span>
-                                    </div>
+                                <div style="margin-bottom: 12px; padding: 10px 12px; background: #f9fafb; border-left: 3px solid #6b21a8; border-radius: 6px; color: #374151; font-size: 13px;">
+                                    <strong>Catatan Pesanan:</strong> {{ $order->notes }}
                                 </div>
                             @endif
 
-                            @if(isset($order->items) && count($order->items) > 0)
-                                <div class="chat-bubble chat-bubble-incoming">
-                                    <div class="chat-bubble-label">Rincian Item</div>
-                                    <ul class="chat-bubble-items">
-                                        @foreach($order->items as $item)
-                                            <li><strong>{{ $item->quantity }}x</strong> {{ $item->product_name }} (@Rp {{ number_format($item->price, 0, ',', '.') }})</li>
+                            @if($itemsCollection->count() > 0)
+                                <div style="margin-bottom: 12px; padding: 12px 14px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc;">
+                                    <div style="font-weight: 600; margin-bottom: 6px; color: #1e293b;">Item Pesanan:</div>
+                                    <ul style="margin: 0; padding-left: 18px; color: #334155;">
+                                        @foreach($itemsCollection as $item)
+                                            @php
+                                                $itemName = $item->product_name ?? ($item->name ?? 'Menu');
+                                                $itemQty = (int) ($item->quantity ?? ($item->qty ?? 1));
+                                                $itemPrice = (int) ($item->price ?? 0);
+                                            @endphp
+                                            <li>
+                                                <strong>{{ $itemQty }}x</strong> {{ $itemName }}
+                                                <span style="color: #64748b;">(@Rp {{ number_format($itemPrice, 0, ',', '.') }})</span>
+                                            </li>
                                         @endforeach
                                     </ul>
-                                    <div class="chat-bubble-footer">
-                                        <span>{{ $timeLabel }}</span>
-                                    </div>
                                 </div>
                             @endif
 
-                            <div class="chat-bubble chat-bubble-outgoing">
-                                <div class="chat-bubble-label">Template Chat WA ({{ $paymentLabel }})</div>
-                                <div style="white-space: pre-line;">{{ $waText }}</div>
-                                <div class="chat-bubble-footer">
-                                    <span>{{ $order->status == 'dalam_pengiriman' ? 'Sedang Diantar' : 'Siap Antar' }}</span>
+                            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 4px;">
+                                <div style="font-size: 15px; font-weight: 700; color: #15803d;">
+                                    Total Tagihan: {{ $totalFormatted }}
+                                    <span style="font-size: 12px; font-weight: 600; color: #4b5563;">({{ $paymentLabel }} &bull; Hari {{ $hariPengiriman }}, {{ $jamPengiriman }})</span>
                                 </div>
                             </div>
                         </div>
-
-                        <form class="chat-reply-bar courier-quick-note-form" data-target-thread="chatThread-{{ $order->id }}">
-                            <input type="text"
-                                   class="chat-reply-input"
-                                   placeholder="Tulis catatan posisi atau info pengantaran untuk order ini...">
-                            <button type="submit" class="btn-submit-small chat-reply-btn">Kirim Catatan</button>
-                        </form>
 
                         <div class="courier-chat-actions">
                             <div class="courier-left-actions">
