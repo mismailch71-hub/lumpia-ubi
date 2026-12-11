@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 class CustomerController extends Controller
 {
     /**
-     * Menampilkan daftar customer dengan paginasi, pencarian No HP, dan kalkulasi total belanja.
+     * Menampilkan seluruh daftar customer, pencarian No HP, dan kalkulasi total belanja.
      */
     public function index(Request $request)
     {
@@ -41,7 +41,7 @@ class CustomerController extends Controller
             });
         }
 
-        $customers = $query->orderBy('created_at', 'desc')->paginate(10);
+        $customers = $query->orderBy('created_at', 'desc')->get();
 
         $hasOrderWa = Schema::hasTable('orders') && Schema::hasColumn('orders', 'whatsapp_phone');
 
@@ -117,7 +117,7 @@ class CustomerController extends Controller
     }
 
     /**
-     * Menghapus akun customer
+     * Menghapus akun customer.
      */
     public function destroy($id)
     {

@@ -43,20 +43,20 @@
         </div>
 
         @if(session('success'))
-            <div class="alert-success" style="margin-bottom: 16px;">
+            <div class="alert-success customer-alert-success">
                 {{ session('success') }}
             </div>
         @endif
 
         @if(session('error'))
-            <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
+            <div class="customer-alert-error">
                 {{ session('error') }}
             </div>
         @endif
 
         @if($errors->any())
-            <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
-                <ul style="margin: 0; padding-left: 18px;">
+            <div class="customer-alert-error">
+                <ul class="customer-error-list">
                     @foreach($errors->all() as $err)
                         <li>{{ $err }}</li>
                     @endforeach
@@ -85,14 +85,14 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th style="width: 72px; text-align: center;">INISIAL</th>
+                            <th class="col-initial">INISIAL</th>
                             <th>NAMA CUSTOMER</th>
                             <th>EMAIL</th>
-                            <th style="text-align: center;">NO. HP / WA</th>
-                            <th style="text-align: center;">TOTAL ORDER</th>
-                            <th style="text-align: center;">TOTAL BELANJA</th>
-                            <th style="width: 120px; text-align: center;">PESANAN</th>
-                            <th style="width: 155px; text-align: center;">AKSI</th>
+                            <th class="text-center">NO. HP / WA</th>
+                            <th class="text-center">TOTAL ORDER</th>
+                            <th class="text-center">TOTAL BELANJA</th>
+                            <th class="col-orders">PESANAN</th>
+                            <th class="col-actions">AKSI</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -102,46 +102,48 @@
                                 $phoneNum = $customer->phone ?? ($customer->no_hp ?? ($customer->whatsapp ?? null));
                             @endphp
                             <tr>
-                                <td style="text-align: center;">
-                                    <div class="courier-avatar" style="width: 36px; height: 36px; font-size: 13px; font-weight: bold; background: #6b21a8; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto;">
+                                <td class="text-center">
+                                    <div class="courier-avatar customer-avatar-badge">
                                         {{ $initial }}
                                     </div>
                                 </td>
                                 <td><strong>{{ $customer->name }}</strong></td>
                                 <td>{{ $customer->email }}</td>
-                                <td style="text-align: center;">
+                                <td class="text-center">
                                     @if(!empty($phoneNum))
-                                        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $phoneNum) }}" target="_blank" style="color: #16a34a; text-decoration: none; font-weight: 600;" title="Hubungi via WhatsApp">
+                                        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $phoneNum) }}"
+                                           target="_blank"
+                                           class="customer-wa-link"
+                                           title="Hubungi via WhatsApp">
                                             {{ $phoneNum }}
                                         </a>
                                     @else
-                                        <span style="color: #94a3b8;">-</span>
+                                        <span class="customer-dash-empty">-</span>
                                     @endif
                                 </td>
-                                <td style="text-align: center;"><strong>{{ $customer->total_orders }} Transaksi</strong></td>
-                                <td style="text-align: center;">
-                                    <strong style="color: #16a34a;">Rp {{ number_format($customer->total_spent, 0, ',', '.') }}</strong>
+                                <td class="text-center"><strong>{{ $customer->total_orders }} Transaksi</strong></td>
+                                <td class="text-center">
+                                    <strong class="customer-spent-amount">Rp {{ number_format($customer->total_spent, 0, ',', '.') }}</strong>
                                 </td>
-                                <td style="text-align: center;">
+                                <td class="text-center">
                                     <a href="{{ route('admin.orders.index', ['search' => $customer->name]) }}"
                                        class="btn-detail-small btn-customer-orders"
                                        title="Lihat Pesanan Customer">
                                         Lihat Pesanan
                                     </a>
                                 </td>
-                                <td style="text-align: center;">
+                                <td class="text-center">
                                     <div class="customer-action-group">
                                         <button type="button"
                                                 class="btn-customer-edit"
-                                                onclick="openModal('editCustomerModal-{{ $customer->id }}')"
+                                                data-open-modal="editCustomerModal-{{ $customer->id }}"
                                                 title="Edit Data Customer">
                                             Edit
                                         </button>
 
                                         <form action="{{ route('admin.customers.destroy', $customer->id) }}"
                                               method="POST"
-                                              class="btn-customer-delete-form"
-                                              onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun customer ini?')">
+                                              class="btn-customer-delete-form js-delete-customer-form">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"
@@ -161,12 +163,6 @@
                     </tbody>
                 </table>
             </div>
-
-            @if(method_exists($customers, 'links') && $customers->hasPages())
-                <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
-                    {{ $customers->appends(request()->query())->links() }}
-                </div>
-            @endif
         </div>
     </main>
 
@@ -175,10 +171,13 @@
             $phoneVal = $customer->phone ?? ($customer->no_hp ?? ($customer->whatsapp ?? ''));
         @endphp
         <div id="editCustomerModal-{{ $customer->id }}" class="modal-overlay">
-            <div class="modal-box" style="max-width: 460px;">
+            <div class="modal-box customer-edit-modal-box">
                 <div class="modal-header">
                     <h3>Edit Customer: {{ $customer->name }}</h3>
-                    <button type="button" class="btn-close-modal" onclick="closeModal('editCustomerModal-{{ $customer->id }}')" aria-label="Tutup">&times;</button>
+                    <button type="button"
+                            class="btn-close-modal"
+                            data-close-modal="editCustomerModal-{{ $customer->id }}"
+                            aria-label="Tutup">&times;</button>
                 </div>
                 <div class="modal-body">
                     <form action="{{ route('admin.customers.update', $customer->id) }}" method="POST">
@@ -203,11 +202,13 @@
                         <div class="form-group">
                             <label>Password Baru (Opsional)</label>
                             <input type="password" name="password" class="form-control" minlength="6" placeholder="Kosongkan jika tidak ingin mengganti password">
-                            <small style="color: #64748b; font-size: 11.5px;">Minimal 6 karakter bila ingin mereset password customer.</small>
+                            <small class="customer-password-hint">Minimal 6 karakter bila ingin mereset password customer.</small>
                         </div>
 
-                        <div class="modal-footer-actions" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
-                            <button type="button" class="btn-cancel-edit" onclick="closeModal('editCustomerModal-{{ $customer->id }}')">Batal</button>
+                        <div class="modal-footer-actions customer-modal-actions">
+                            <button type="button"
+                                    class="btn-cancel-edit"
+                                    data-close-modal="editCustomerModal-{{ $customer->id }}">Batal</button>
                             <button type="submit" class="btn-submit-small">Simpan Perubahan</button>
                         </div>
                     </form>
@@ -217,5 +218,6 @@
     @endforeach
 
     <script src="{{ asset('js/admin-script.js') }}?v={{ time() }}"></script>
+    <script src="{{ asset('js/admin-customers.js') }}?v={{ time() }}"></script>
 </body>
 </html>
