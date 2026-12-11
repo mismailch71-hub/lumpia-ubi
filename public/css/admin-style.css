@@ -1709,6 +1709,11 @@ body.admin-body {
 }
 
 @media print {
+    @page {
+        size: landscape;
+        margin: 10mm;
+    }
+
     .sidebar,
     .reports-toolbar,
     .btn-print,
@@ -1720,10 +1725,33 @@ body.admin-body {
         margin-left: 0 !important;
         padding: 0 !important;
         width: 100% !important;
+        max-width: 100% !important;
+        overflow: visible !important;
+    }
+
+    .section-box,
+    .reports-chart-box,
+    .reports-chart-canvas-wrap,
+    .table-responsive {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+    }
+
+    .reports-chart-canvas-wrap {
+        height: 240px !important;
+    }
+
+    #salesChart {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 240px !important;
     }
 
     .admin-body {
         background: #ffffff !important;
+        display: block !important;
     }
 }
 

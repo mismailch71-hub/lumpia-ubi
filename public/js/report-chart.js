@@ -1,15 +1,14 @@
 document.addEventListener("DOMContentLoaded", function () {
     const chartCanvas = document.getElementById('salesChart');
-    
+
     if (!chartCanvas) return;
 
-    // Ambil data JSON pendapatan yang disisipkan melalui atribut data
     const rawData = chartCanvas.getAttribute('data-monthly');
     const monthlyData = JSON.parse(rawData || '[]');
 
     const ctx = chartCanvas.getContext('2d');
 
-    new Chart(ctx, {
+    const salesChart = new Chart(ctx, {
         type: 'line',
         data: {
             labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
@@ -34,7 +33,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 y: {
                     beginAtZero: true,
                     ticks: {
-                        callback: function(value) {
+                        callback: function (value) {
                             return 'Rp ' + value.toLocaleString('id-ID');
                         }
                     }
@@ -42,4 +41,29 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
     });
+
+    function resizeChartForPrint() {
+        salesChart.options.animation = false;
+        salesChart.resize();
+        salesChart.update('none');
+    }
+
+    function restoreChartAfterPrint() {
+        salesChart.options.animation = true;
+        salesChart.resize();
+        salesChart.update();
+    }
+
+    window.addEventListener('beforeprint', resizeChartForPrint);
+    window.addEventListener('afterprint', restoreChartAfterPrint);
+
+    const printBtn = document.getElementById('btnPrintReport');
+    if (printBtn) {
+        printBtn.addEventListener('click', function () {
+            resizeChartForPrint();
+            setTimeout(function () {
+                window.print();
+            }, 80);
+        });
+    }
 });
