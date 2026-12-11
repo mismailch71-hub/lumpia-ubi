@@ -96,7 +96,7 @@
                             <th style="width: 25%;">Customer &amp; Alamat</th>
                             <th style="width: 20%;">Total &amp; Bukti Bayar</th>
                             <th style="width: 14%;">Status</th>
-                            <th style="width: 28%;">Verifikasi / Penugasan Kurir</th>
+                            <th style="width: 28%;">Penugasan Kurir</th>
                         </tr>
                     </thead>
                     <tbody>
