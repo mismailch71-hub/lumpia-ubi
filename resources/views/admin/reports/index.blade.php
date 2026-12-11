@@ -62,7 +62,7 @@
         <div class="section-box reports-chart-box">
             <h3 class="reports-chart-title">Grafik Tren Pendapatan Bulanan ({{ date('Y') }})</h3>
             <div class="reports-chart-canvas-wrap">
-                <canvas id="salesChart" data-monthly="{{ json_encode(array_values($monthlyRevenue)) }}"></canvas>
+                <canvas id="salesChart" data-monthly="{{ json_encode(array_values($monthlyRevenue ?? [])) }}"></canvas>
             </div>
         </div>
 
@@ -91,7 +91,7 @@
                         <span class="reports-date-sep">s/d</span>
                         <input type="date" name="end_date" class="reports-date-input" value="{{ $endDate }}">
                         <button type="submit" class="btn-submit-small reports-toolbar-btn">Filter</button>
-                        @if($startDate \vert{}\vert{}$endDate)
+                        @if($startDate || $endDate)
                             <a href="{{ route('admin.reports.index') }}" class="btn-secondary reports-reset-btn">Reset</a>
                         @endif
                     </form>
@@ -113,7 +113,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($reports as$item)
+                        @forelse($reports as $item)
                             @php
                                 $cleanCourierName = !empty($item->courier_name)
                                     ? trim(preg_replace('/\(.*?\)/', '', str_replace('Kurir', '', $item->courier_name)))
@@ -133,7 +133,7 @@
                                 <td style="text-align: center;">
                                     @if($item->status == 'selesai')
                                         <span class="badge-order badge-success">Selesai</span>
-                                    @elseif($item->status == 'dalam_pengiriman' \vert{}\vert{}$item->status == 'diproses')
+                                    @elseif($item->status == 'dalam_pengiriman' || $item->status == 'diproses')
                                         <span class="badge-order badge-process">Sedang Diproses</span>
                                     @else
                                         <span class="badge-order badge-pending">{{ ucfirst($item->status) }}</span>
